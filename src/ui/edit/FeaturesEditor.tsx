@@ -36,7 +36,7 @@ export function FeaturesEditor() {
       )}
       {c.features.length === 0 && <p className="muted">{t('edit.noFeatures')}</p>}
       {c.features.map((f) => (
-        <ItemRow key={f.id} removeLabel={t('edit.remove')} onRemove={() => mutate((d) => { d.features = d.features.filter((x) => x.id !== f.id); })}>
+        <ItemRow key={f.id} removeLabel={t('edit.remove')} onRemove={() => mutate((d) => { d.features = d.features.filter((x) => x.id !== f.id); }, { key: 'toast.removed', params: { name: loc(f.entry.name) || '—' } })}>
           <TextField label={f.entry.ref ? `${t('edit.title')} · SRD` : t('edit.title')} value={loc(f.entry.name)}
             onChange={(v) => edit(f.id, (x) => setLocalized(x.entry.name, lang, v))} />
           <SelectField label={t('edit.origin')} value={f.origin} options={ORIGINS.map((o) => ({ value: o, label: t(`origin.${o}`) }))}

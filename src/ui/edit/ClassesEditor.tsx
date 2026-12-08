@@ -24,9 +24,8 @@ export function ClassesEditor() {
       {level > 20 && <p className="warn">{t('edit.levelOver20', { level })}</p>}
       {c.classes.map((cl, i) => (
         <ItemRow key={cl.id} removeLabel={t('edit.remove')} onRemove={() => {
-          if (confirm(t('edit.removeConfirm', { name: loc(cl.entry.name) || t('edit.class') }))) {
-            mutate((d) => { d.classes = d.classes.filter((x) => x.id !== cl.id); });
-          }
+          mutate((d) => { d.classes = d.classes.filter((x) => x.id !== cl.id); },
+            { key: 'toast.removed', params: { name: loc(cl.entry.name) || t('edit.class') } });
         }}>
           <TextField label={i === 0 ? t('edit.classStarting') : t('edit.class')} value={loc(cl.entry.name)}
             onChange={(v) => edit(cl.id, (x) => setLocalized(x.entry.name, lang, v))} />

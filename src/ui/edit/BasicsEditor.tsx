@@ -1,3 +1,4 @@
+import { askConfirm } from '../confirm';
 import { EDITIONS, SIZES, type Edition } from '../../model/schema';
 import { CheckField, NumField, Section, SelectField, TextField } from '../fields';
 import { useSheet } from '../store';
@@ -19,7 +20,8 @@ export function BasicsEditor() {
             value={c.baseEdition}
             options={EDITIONS.map((e) => ({ value: e, label: e }))}
             onChange={(e: Edition) => {
-              if (confirm(t('edit.editionConfirm', { from: c.baseEdition, to: e }))) void changeEdition(e);
+              void askConfirm({ message: t('edit.editionConfirm', { from: c.baseEdition, to: e }), confirm: t('edit.editionChange', { to: e }) })
+                .then((ok) => { if (ok) void changeEdition(e); });
             }}
           />
           <TextField

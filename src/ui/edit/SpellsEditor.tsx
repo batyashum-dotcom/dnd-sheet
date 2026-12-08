@@ -36,7 +36,7 @@ export function SpellsEditor() {
       )}
       {c.spells.length === 0 && <p className="muted">{t('edit.noSpells')}</p>}
       {sorted.map((s) => (
-        <ItemRow key={s.id} removeLabel={t('edit.remove')} onRemove={() => mutate((d) => { d.spells = d.spells.filter((x) => x.id !== s.id); })}>
+        <ItemRow key={s.id} removeLabel={t('edit.remove')} onRemove={() => mutate((d) => { d.spells = d.spells.filter((x) => x.id !== s.id); }, { key: 'toast.removed', params: { name: loc(s.entry.name) || '—' } })}>
           <TextField label={s.entry.ref ? `${t('edit.title')} · SRD` : t('edit.title')} value={loc(s.entry.name)}
             onChange={(v) => edit(s.id, (x) => setLocalized(x.entry.name, lang, v))} />
           <NumField label={t('srd.level')} value={s.level} min={0} max={9} className="short"

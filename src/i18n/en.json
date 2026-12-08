@@ -88,12 +88,16 @@
     "restore": "Restore",
     "purge": "Delete forever",
     "purgeConfirm": "Delete “{{name}}” forever, with its snapshots? This cannot be undone.",
-    "conflict": "“{{name}}” is already in the list.\nOK — replace it (the current version is kept as a snapshot).\nCancel — add as a copy.",
+    "conflict": "“{{name}}” is already in your list. Replace it with the version from the file? The current version will be saved as a snapshot.",
     "imported_one": "Imported {{count}} character.",
     "imported_other": "Imported {{count}} characters.",
     "importErrors_one": "Could not read: {{names}}.",
     "importErrors_other": "Could not read: {{names}}.",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "replace": "Replace",
+    "asCopy": "Import as a copy",
+    "backupRemind": "No backup for over a week, and your characters have changed since. Data lives only in this browser: clearing site data or switching devices will erase it. Save a file.",
+    "later": "Remind me later"
   },
   "save": {
     "saved": "Saved",
@@ -195,7 +199,8 @@
     "origin": "Origin",
     "description": "Description",
     "addSpell": "Custom spell",
-    "noSpells": "No spells yet."
+    "noSpells": "No spells yet.",
+    "editionChange": "Switch to {{to}}"
   },
   "size": {
     "tiny": "Tiny",
@@ -350,7 +355,9 @@
     "damageConc": "Damage {{n}} · Concentration: CON save DC {{dc}}",
     "shortRestDice": "Short rest · Hit Dice spent: {{n}}",
     "portrait": "Portrait updated",
-    "portraitRemoved": "Portrait removed"
+    "portraitRemoved": "Portrait removed",
+    "xp": "XP {{n}}",
+    "removed": "Removed: {{name}}"
   },
   "snapshots": {
     "title": "Snapshots",
@@ -518,5 +525,35 @@
     "hint": "The image is cropped to a square and compressed to 200 KB. It stays on this device and is included in the character export.",
     "notImage": "That is not an image.",
     "cantRead": "Could not read the image. Try JPEG or PNG."
+  },
+  "settings": {
+    "title": "Settings",
+    "open": "Settings",
+    "lang": "Language",
+    "theme": "Theme",
+    "themes": {
+      "system": "System",
+      "light": "Light parchment",
+      "dark": "Dark parchment"
+    },
+    "progression": "Advancement",
+    "prog": {
+      "xp": "Experience points",
+      "milestone": "Milestones"
+    },
+    "progressionHint": "XP shows an experience counter and a hint when you can level up. Milestones hide XP: the DM decides when you level.",
+    "units": "Distances and speed are always in feet, as in the books.",
+    "done": "Done"
+  },
+  "xp": {
+    "label": "XP",
+    "next": "to level {{level}}: {{xp}}",
+    "ready": "Enough for level {{level}}",
+    "add": "Add XP",
+    "addPh": "+ XP",
+    "max": "max level"
+  },
+  "confirm": {
+    "ok": "OK"
   }
 }

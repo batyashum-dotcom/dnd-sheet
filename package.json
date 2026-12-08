@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc -b",
     "srd:fetch": "bash scripts/fetch-srd.sh",
-    "srd:build": "node scripts/build-srd.ts"
+    "srd:build": "node scripts/build-srd.ts",
+    "icons": "node scripts/make-icons.ts"
   },
   "dependencies": {
     "dexie": "^4.4.7",

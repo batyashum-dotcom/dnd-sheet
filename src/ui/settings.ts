@@ -1,0 +1,101 @@
+import { create } from 'zustand';
+import i18n from '../i18n';
+
+/**
+ * Настройки приложения (§4.15): общие для всех персонажей, живут в localStorage.
+ * Плюс служебные отметки для напоминания о резервной копии.
+ */
+export type Lang = 'ru' | 'en';
+export type Theme = 'system' | 'light' | 'dark';
+export type Progression = 'xp' | 'milestone';
+
+export interface Settings {
+  lang: Lang;
+  theme: Theme;
+  progression: Progression;
+  /** Когда приложение открыли впервые — чтобы не напоминать о копии в первый же день. */
+  firstSeenAt: string;
+  lastExportAt?: string;
+  backupSnoozeUntil?: string;
+}
+
+const KEY = 'sheet.settings';
+
+export function defaultSettings(navLang = typeof navigator !== 'undefined' ? navigator.language : 'ru', now = new Date()): Settings {
+  return { lang: navLang.toLowerCase().startsWith('ru') ? 'ru' : 'en', theme: 'system', progression: 'xp', firstSeenAt: now.toISOString() };
+}
+
+/** Прочитать сохранённые настройки; мусор и старые версии не роняют приложение. */
+export function parseSettings(raw: string | null, fallback: Settings): Settings {
+  if (!raw) return fallback;
+  try {
+    const v = JSON.parse(raw) as Partial<Settings>;
+    return {
+      lang: v.lang === 'en' || v.lang === 'ru' ? v.lang : fallback.lang,
+      theme: v.theme === 'light' || v.theme === 'dark' || v.theme === 'system' ? v.theme : fallback.theme,
+      progression: v.progression === 'milestone' ? 'milestone' : 'xp',
+      firstSeenAt: typeof v.firstSeenAt === 'string' ? v.firstSeenAt : fallback.firstSeenAt,
+      ...(typeof v.lastExportAt === 'string' ? { lastExportAt: v.lastExportAt } : {}),
+      ...(typeof v.backupSnoozeUntil === 'string' ? { backupSnoozeUntil: v.backupSnoozeUntil } : {}),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+export const BACKUP_REMIND_DAYS = 7;
+
+/**
+ * Пора ли напомнить о резервной копии: есть изменения после последнего экспорта,
+ * и с экспорта (или с первого запуска) прошла неделя, и напоминание не отложено.
+ */
+export function shouldRemindBackup(s: Settings, lastChangeAt: string | undefined, now = new Date()): boolean {
+  if (!lastChangeAt) return false;
+  if (s.backupSnoozeUntil && now < new Date(s.backupSnoozeUntil)) return false;
+  if (s.lastExportAt && new Date(lastChangeAt) <= new Date(s.lastExportAt)) return false;
+  const since = new Date(s.lastExportAt ?? s.firstSeenAt);
+  return now.getTime() - since.getTime() >= BACKUP_REMIND_DAYS * DAY;
+}
+
+function applyToDocument(s: Settings) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  if (s.theme === 'system') delete root.dataset.theme;
+  else root.dataset.theme = s.theme;
+  root.lang = s.lang;
+  if (i18n.language !== s.lang) void i18n.changeLanguage(s.lang);
+}
+
+interface SettingsState extends Settings {
+  set: (patch: Partial<Settings>) => void;
+  markExported: () => void;
+  snoozeBackup: () => void;
+}
+
+const load = (): Settings => {
+  const fallback = defaultSettings();
+  try {
+    return parseSettings(localStorage.getItem(KEY), fallback);
+  } catch {
+    return fallback;
+  }
+};
+
+export const useSettings = create<SettingsState>((setState, get) => {
+  const initial = load();
+  applyToDocument(initial);
+  const save = (patch: Partial<Settings>) => {
+    setState(patch);
+    const { set: _s, markExported: _m, snoozeBackup: _z, ...rest } = get();
+    try { localStorage.setItem(KEY, JSON.stringify(rest)); } catch { /* приватный режим — живём без сохранения */ }
+    applyToDocument(rest);
+  };
+  save({}); // записать firstSeenAt при первом запуске
+  return {
+    ...initial,
+    set: save,
+    markExported: () => save({ lastExportAt: new Date().toISOString(), backupSnoozeUntil: undefined }),
+    snoozeBackup: () => save({ backupSnoozeUntil: new Date(Date.now() + 3 * DAY).toISOString() }),
+  };
+});

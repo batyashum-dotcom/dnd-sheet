@@ -1,3 +1,6 @@
+import { shouldRemindBackup, useSettings } from './settings';
+import { askConfirm } from './confirm';
+import { HeaderTools } from './SettingsPanel';
 import { Portrait } from './Portrait';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +33,11 @@ export function CharacterList() {
     location.hash = sheetHref(id);
   };
 
+  const settings = useSettings();
+  const snoozeBackup = useSettings((x) => x.snoozeBackup);
+  const lastChange = list.reduce<string | undefined>((m, x) => (!m || x.updatedAt > m ? x.updatedAt : m), undefined);
+  const remind = shouldRemindBackup(settings, lastChange);
+
   const onExport = async (ids: string[]) => {
     const f = await exportFile(ids);
     downloadJson(f.name, f.json);
@@ -38,7 +46,8 @@ export function CharacterList() {
   const onImport = async (file: File) => {
     try {
       const { outcome, errors } = await importFile(await file.text(), (existing) =>
-        confirm(t('list.conflict', { name: existing.info.name || t('list.unnamed') })) ? 'replace' : 'copy',
+        askConfirm({ message: t('list.conflict', { name: existing.info.name || t('list.unnamed') }), confirm: t('list.replace'), cancel: t('list.asCopy') })
+          .then((ok) => (ok ? 'replace' : 'copy')),
       );
       const parts = [t('list.imported', { count: outcome.length })];
       if (errors.length) parts.push(t('list.importErrors', { count: errors.length, names: errors.map((e) => e.name ?? `#${e.index + 1}`).join(', ') }));
@@ -52,9 +61,7 @@ export function CharacterList() {
     <main className="sheet">
       <header className="frame head">
         <h1>{t('list.title')}</h1>
-        <button className="lang" onClick={() => void i18n.changeLanguage(lang === 'ru' ? 'en' : 'ru')}>
-          {t('sheet.language')}
-        </button>
+        <HeaderTools />
       </header>
 
       <div className="row wrap">
@@ -124,6 +131,15 @@ export function CharacterList() {
         ))}
       </ul>
 
+      {remind && (
+        <div className="frame note backup" role="status">
+          <p>{t('list.backupRemind')}</p>
+          <div className="row wrap">
+            <button className="primary" onClick={() => void onExport(list.map((x) => x.id))}>{t('list.exportAll')}</button>
+            <button onClick={snoozeBackup}>{t('list.later')}</button>
+          </div>
+        </div>
+      )}
       <p className="muted small">{t('list.backupHint')}</p>
 
       {trash.length > 0 && (
@@ -142,7 +158,8 @@ export function CharacterList() {
                       <button onClick={() => void restore(c.id)}>{t('list.restore')}</button>
                       <button
                         onClick={() => {
-                          if (confirm(t('list.purgeConfirm', { name: c.name || t('list.unnamed') }))) void purge(c.id);
+                          void askConfirm({ message: t('list.purgeConfirm', { name: c.name || t('list.unnamed') }), confirm: t('list.purge'), danger: true })
+                            .then((ok) => { if (ok) void purge(c.id); });
                         }}
                       >
                         {t('list.purge')}

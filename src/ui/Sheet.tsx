@@ -1,3 +1,5 @@
+import { HeaderTools } from './SettingsPanel';
+import { XpLine } from './XpLine';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ABILITIES, type Localized } from '../model/schema';
@@ -130,11 +132,10 @@ export function Sheet({ character: c }: { character: Character }) {
             <span>· {t('sheet.level')} {s.totalLevel} · {t('sheet.pb')} {signed(s.proficiencyBonus)}</span>
             <button className="levelup-btn" onClick={() => setShowLevelUp(true)} disabled={showLevelUp}>+1 {t('sheet.level').toLowerCase()}</button>
           </div>
+          <XpLine c={c} />
         </div>
         </div>
-        <button className="lang" onClick={() => void i18n.changeLanguage(lang === 'ru' ? 'en' : 'ru')}>
-          {t('sheet.language')}
-        </button>
+        <HeaderTools />
       </header>
 
       {error && <p className="frame note error" role="alert">{error}</p>}

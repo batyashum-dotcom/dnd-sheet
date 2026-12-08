@@ -1,3 +1,4 @@
+import { useSettings } from './settings';
 import type { Srd } from '../content/srd';
 import { produce, type Draft } from 'immer';
 import { create } from 'zustand';
@@ -198,6 +199,9 @@ export const useSheet = create<SheetState>((set, get) => {
     exportFile: async (ids) => {
       await get().flush();
       const file = await exportCharacters(repo, ids);
+      // Резервная копия — только если выгружены все персонажи (§4.14).
+      const all = await repo.list();
+      if (all.every((x) => ids.includes(x.id))) useSettings.getState().markExported();
       return { name: exportFileName(file.characters), json: JSON.stringify(file, null, 2) };
     },
 

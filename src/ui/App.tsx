@@ -1,11 +1,21 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CharacterList } from './CharacterList';
+import { ConfirmHost } from './confirm';
 import { useRoute } from './router';
 import { Sheet } from './Sheet';
 import { useSheet } from './store';
 
 export function App() {
+  return (
+    <>
+      <Routes />
+      <ConfirmHost />
+    </>
+  );
+}
+
+function Routes() {
   const { t } = useTranslation();
   const route = useRoute();
   const { ready, init, current, open, close, error } = useSheet();
@@ -36,3 +46,4 @@ export function App() {
   }
   return <CharacterList />;
 }
+

@@ -72,13 +72,12 @@ export function InventoryEditor() {
         const expanded = open === it.id;
         return (
           <ItemRow key={it.id} removeLabel={t('edit.remove')} onRemove={() => {
-            if (confirm(t('edit.removeConfirm', { name: loc(it.entry.name) || t('edit.item') }))) {
-              mutate((d) => {
-                d.inventory = d.inventory.filter((x) => x.id !== it.id);
-                // Модификаторы от удалённого предмета больше ни к чему не привязаны.
-                d.modifiers = d.modifiers.filter((m) => m.sourceId !== it.id);
-              });
-            }
+            // Без вопроса: удаление отменяется из тоста или Cmd+Z.
+            mutate((d) => {
+              d.inventory = d.inventory.filter((x) => x.id !== it.id);
+              // Модификаторы от удалённого предмета больше ни к чему не привязаны.
+              d.modifiers = d.modifiers.filter((m) => m.sourceId !== it.id);
+            }, { key: 'toast.removed', params: { name: loc(it.entry.name) || t('edit.item') } });
           }}>
             <TextField label={t(`itemKind.${kind}`)} value={loc(it.entry.name)} onChange={(v) => edit(it.id, (x) => setLocalized(x.entry.name, lang, v))} />
             <NumField label={t('edit.qty')} value={it.quantity} min={0} className="short" onChange={(v) => v !== undefined && edit(it.id, (x) => { x.quantity = v; })} />

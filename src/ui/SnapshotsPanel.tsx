@@ -1,3 +1,4 @@
+import { askConfirm } from './confirm';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Localized, Snapshot } from '../model/schema';
@@ -52,7 +53,7 @@ export function SnapshotsPanel({ onClose }: { onClose: () => void }) {
                   <span className="row push">
                     <button onClick={() => setOpen(expanded ? null : snap.id)} aria-expanded={expanded}>{t('snapshots.view')}</button>
                     <button onClick={async () => {
-                      if (!confirm(t('snapshots.restoreConfirm', { label: snap.label }))) return;
+                      if (!(await askConfirm({ message: t('snapshots.restoreConfirm', { label: snap.label }), confirm: t('snapshots.restore') }))) return;
                       await restoreSnapshot(snap.id);
                       await reload();
                     }}>{t('snapshots.restore')}</button>
