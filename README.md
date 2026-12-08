@@ -19,9 +19,9 @@ npm run build      # продакшен-сборка + PWA
 
 ## Публикация
 
-Сайт собирает Cloudflare Pages из ветки `main` на GitHub: каждый push публикует новую версию.
-Настройки проекта в Cloudflare: Framework preset — None, Build command — `npm run build`,
-Build output directory — `dist`. Версия Node берётся из `.node-version`.
+Сайт собирает Cloudflare Workers (статические файлы, `wrangler.jsonc`) из ветки `main` на GitHub: каждый push публикует новую версию.
+Настройки в Cloudflare: Build command — `npm run build`, Deploy command — `npx wrangler deploy`.
+Версия Node берётся из `.node-version`.
 Заголовки кэширования — в `public/_headers` (сервис-воркер и `index.html` не кэшируются, чтобы обновления доходили сразу).
 
 ## Структура

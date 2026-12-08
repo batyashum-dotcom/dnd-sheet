@@ -1,0 +1,9 @@
+// Cloudflare Workers: статический сайт из папки dist (собирается командой npm run build).
+// Имя должно совпадать с именем проекта в панели Cloudflare.
+{
+  "name": "dnd-sheet",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}
