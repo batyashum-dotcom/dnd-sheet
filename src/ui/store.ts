@@ -46,6 +46,8 @@ interface SheetState {
   open: (id: string) => Promise<void>;
   close: () => Promise<void>;
   create: (edition: Edition, name: string) => Promise<string>;
+  /** Сохранить персонажа из мастера создания. */
+  createFrom: (c: Character) => Promise<string>;
   duplicate: (id: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
   restore: (id: string) => Promise<void>;
@@ -170,6 +172,12 @@ export const useSheet = create<SheetState>((set, get) => {
 
     create: async (edition, name) => {
       const c = createCharacter(edition, name.trim());
+      await repo.save(c);
+      await get().refresh();
+      return c.id;
+    },
+
+    createFrom: async (c) => {
       await repo.save(c);
       await get().refresh();
       return c.id;

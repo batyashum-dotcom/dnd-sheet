@@ -25,8 +25,33 @@ interface RawItem {
     versatileDamage?: string; properties: string[]; mastery?: string; range?: [number, number];
   };
 }
+type Ab = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
+/** Выбор при создании: навыки, инструменты, языки или черта (feat) происхождения. */
+export interface OriginChoice { kind: 'skill' | 'tool' | 'language' | 'feat'; choose: number; from?: string[] }
+interface RawTrait { name: string; text: string; skills?: string[]; tools?: string[]; weapons?: string[]; choice?: OriginChoice; speed?: number; spell?: string }
+interface RawSpecies {
+  id: string; name: string; speed: number; sizes: string[];
+  bonuses?: Partial<Record<Ab, number>>; bonusChoice?: { choose: number; amount: number; from: Ab[] };
+  languages: string[]; languageChoice?: number; traits: string[]; subs: string[];
+}
+interface RawSubspecies { id: string; name: string; parent: string; text?: string; bonuses?: Partial<Record<Ab, number>>; traits: { id: string; level: number }[] }
+interface RawBackground {
+  id: string; name: string; skills: string[]; tools: string[]; toolChoice?: OriginChoice; languageChoice?: number;
+  abilities?: Ab[]; feat?: string; featNote?: string; feature?: { name: string; text: string };
+}
+export interface RawOrigins {
+  species: RawSpecies[]; subspecies: RawSubspecies[]; traits: Record<string, RawTrait>;
+  backgrounds: RawBackground[]; feats: { id: string; name: string; text: string; type?: string }[];
+  languages: Record<string, string>; classSkills: Record<string, { choose: number; from: string[] }>;
+  profNames: Record<string, string>;
+}
+interface RawOriginsRu {
+  species: Record<string, string>; subspecies: Record<string, string>; subspeciesText?: Record<string, string>; traits: Record<string, string>;
+  backgrounds: Record<string, { name: string; feature?: string }>; feats: Record<string, string>;
+  languages: Record<string, string>; profNames: Record<string, string>;
+}
 export interface RawSrd {
-  edition: Edition; source: string;
+  edition: Edition; source: string; origins: RawOrigins;
   subclasses: { id: string; name: string; cls: ClassKey }[];
   features: RawFeature[]; spells: RawSpell[]; items: RawItem[];
   damageTypes: Record<string, string>; schools: Record<string, string>; mastery: Record<string, string>;
@@ -38,6 +63,7 @@ export interface RawSrdRu {
   subclasses: Record<string, RuEntry>; damageTypes: Record<string, string>; schools: Record<string, string>;
   mastery: Record<string, string>;
   conditions: Record<string, RuEntry>;
+  origins: RawOriginsRu;
 }
 
 // ——— Справочник в приложении: строки — Localized ———
@@ -49,6 +75,18 @@ export interface SrdSpell extends Omit<RawSpell, 'name' | 'text' | 'time' | 'ran
   name: Localized; text: Localized; time: Localized; range: Localized; duration: Localized; higher?: Localized;
 }
 export interface SrdItem extends Omit<RawItem, 'name' | 'text'> { name: Localized; text?: Localized }
+export interface SrdTrait extends Omit<RawTrait, 'name' | 'text'> { id: string; name: Localized; text: Localized }
+export interface SrdSpecies extends Omit<RawSpecies, 'name'> { name: Localized }
+export interface SrdSubspecies extends Omit<RawSubspecies, 'name' | 'text'> { name: Localized; text?: Localized }
+export interface SrdBackground extends Omit<RawBackground, 'name' | 'feature'> { name: Localized; feature?: { name: Localized; text: Localized } }
+export interface SrdFeat { id: string; name: Localized; text: Localized; type?: string }
+export interface SrdOrigins {
+  species: SrdSpecies[]; subspecies: SrdSubspecies[]; traits: Record<string, SrdTrait>;
+  backgrounds: SrdBackground[]; feats: SrdFeat[]; languages: Record<string, Localized>;
+  classSkills: Record<string, { choose: number; from: string[] }>; profNames: Record<string, Localized>;
+}
+/** Ссылки на тексты происхождения в byId.features: 'trait:…', 'feat:…', 'bg:…'. */
+export const originRef = { trait: (id: string) => `trait:${id}`, feat: (id: string) => `feat:${id}`, background: (id: string) => `bg:${id}` };
 export interface Srd {
   edition: Edition;
   source: 'srd51' | 'srd52';
@@ -61,6 +99,8 @@ export interface Srd {
   mastery: Record<string, Localized>;
   /** Описания состояний по id (ConditionId). */
   conditions: Record<string, { name: Localized; text: Localized }>;
+  /** Расы/виды, подрасы, предыстории, черты (feats) — для мастера создания. */
+  origins: SrdOrigins;
   byId: { features: Map<string, SrdFeature>; spells: Map<string, SrdSpell>; items: Map<string, SrdItem> };
 }
 
@@ -84,9 +124,31 @@ export function buildSrd(raw: RawSrd, ru: RawSrdRu): Srd {
     name: L(i.name, ru.items[i.id]?.name),
     text: i.text ? L(i.text, ru.items[i.id]?.text) : undefined,
   }));
+  const o = raw.origins, r = ru.origins;
+  const origins: SrdOrigins = {
+    species: o.species.map((x) => ({ ...x, name: L(x.name, r.species[x.id]) })),
+    subspecies: o.subspecies.map((x) => ({ ...x, name: L(x.name, r.subspecies[x.id]), text: x.text ? L(x.text, r.subspeciesText?.[x.id]) : undefined })),
+    traits: Object.fromEntries(Object.entries(o.traits).map(([id, t]) => [id, { ...t, id, name: L(t.name, r.traits[id]), text: L(t.text) }])),
+    backgrounds: o.backgrounds.map((b) => ({
+      ...b, name: L(b.name, r.backgrounds[b.id]?.name),
+      feature: b.feature ? { name: L(b.feature.name, r.backgrounds[b.id]?.feature), text: L(b.feature.text) } : undefined,
+    })),
+    feats: o.feats.map((f) => ({ ...f, name: L(f.name, r.feats[f.id]), text: L(f.text) })),
+    languages: dict(o.languages, r.languages),
+    classSkills: o.classSkills,
+    profNames: dict(o.profNames, r.profNames),
+  };
+  // Тексты черт, черт (feats) и умений предысторий — в общий словарь умений, чтобы лист показывал их описание.
+  const text = (id: string, name: Localized, t: Localized) => [id, { id, name, text: t, cls: '' as ClassKey, level: 1 }] as const;
+  const originTexts = [
+    ...Object.values(origins.traits).filter((t) => t.text.en).map((t) => text(originRef.trait(t.id), t.name, t.text)),
+    ...origins.feats.map((f) => text(originRef.feat(f.id), f.name, f.text)),
+    ...origins.backgrounds.filter((b) => b.feature).map((b) => text(originRef.background(b.id), b.feature!.name, b.feature!.text)),
+  ];
   return {
     edition: raw.edition,
     source: raw.edition === '2014' ? 'srd51' : 'srd52',
+    origins,
     subclasses: raw.subclasses.map((s) => ({ ...s, name: L(s.name, ru.subclasses[s.id]?.name) })),
     features, spells, items,
     damageTypes: dict(raw.damageTypes, ru.damageTypes),
@@ -96,7 +158,7 @@ export function buildSrd(raw: RawSrd, ru: RawSrdRu): Srd {
       name: L(x.name, ru.conditions[id]?.name), text: L(x.text, ru.conditions[id]?.text),
     }])),
     byId: {
-      features: new Map(features.map((x) => [x.id, x])),
+      features: new Map<string, SrdFeature>([...features.map((x) => [x.id, x] as const), ...originTexts]),
       spells: new Map(spells.map((x) => [x.id, x])),
       items: new Map(items.map((x) => [x.id, x])),
     },

@@ -4,34 +4,23 @@ import { HeaderTools } from './SettingsPanel';
 import { Portrait } from './Portrait';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Edition, Localized } from '../model/schema';
+import type { Localized } from '../model/schema';
 import type { CharacterSummary } from '../storage/repo';
 import { downloadJson } from './download';
-import { sheetHref } from './router';
+import { NEW_HREF, sheetHref } from './router';
 import { useSheet } from './store';
 
 export function CharacterList() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'ru' | 'en';
   const loc = (l: Localized) => l[lang] ?? l.en ?? l.ru ?? '';
-  const { list, trash, create, duplicate, remove, restore, purge, exportFile, importFile } = useSheet();
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState('');
-  const [edition, setEdition] = useState<Edition>('2024');
+  const { list, trash, duplicate, remove, restore, purge, exportFile, importFile } = useSheet();
   const [showTrash, setShowTrash] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const classes = (c: CharacterSummary) =>
     c.classes.length ? c.classes.map((cl) => `${loc(cl.name)} ${cl.level}`).join(' / ') : t('list.noClass');
-
-  const onCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const id = await create(edition, name);
-    setCreating(false);
-    setName('');
-    location.hash = sheetHref(id);
-  };
 
   const settings = useSettings();
   const snoozeBackup = useSettings((x) => x.snoozeBackup);
@@ -65,7 +54,7 @@ export function CharacterList() {
       </header>
 
       <div className="row wrap">
-        <button className="primary" onClick={() => setCreating(true)}>+ {t('list.new')}</button>
+        <a className="button primary" href={NEW_HREF}>+ {t('list.new')}</a>
         <button onClick={() => fileInput.current?.click()}>{t('list.import')}</button>
         {list.length > 0 && <button onClick={() => void onExport(list.map((c) => c.id))}>{t('list.exportAll')}</button>}
         <input
@@ -87,29 +76,8 @@ export function CharacterList() {
         </p>
       )}
 
-      {creating && (
-        <form className="frame create" onSubmit={(e) => void onCreate(e)}>
-          <label>
-            {t('list.name')}
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t('list.unnamed')} />
-          </label>
-          <fieldset>
-            <legend>{t('list.baseEdition')}</legend>
-            {(['2024', '2014'] as const).map((ed) => (
-              <label key={ed} className="radio">
-                <input type="radio" name="edition" checked={edition === ed} onChange={() => setEdition(ed)} /> {ed}
-              </label>
-            ))}
-            <p className="muted small">{t('list.editionHint')}</p>
-          </fieldset>
-          <div className="row">
-            <button type="submit" className="primary">{t('list.create')}</button>
-            <button type="button" onClick={() => setCreating(false)}>{t('list.cancel')}</button>
-          </div>
-        </form>
-      )}
 
-      {list.length === 0 && !creating && <p className="frame muted">{t('list.empty')}</p>}
+      {list.length === 0 && <p className="frame muted">{t('list.empty')}</p>}
 
       <ul className="cards">
         {list.map((c) => (

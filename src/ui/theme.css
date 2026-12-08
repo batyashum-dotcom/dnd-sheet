@@ -246,3 +246,66 @@ button.portrait:hover, button.portrait:focus-visible { box-shadow: 0 0 0 3px col
 button.danger { background: #8b1e1e; border-color: #8b1e1e; color: #fff; }
 .note.backup { border-color: var(--gold); }
 .note.backup p { margin: 0 0 8px; }
+
+/* --- Мастер создания персонажа --- */
+a.button {
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+  font: inherit; border: 1px solid var(--rule); border-radius: 4px; padding: 6px 10px; min-height: 44px;
+}
+a.button.primary { color: var(--paper); border-color: var(--accent); }
+.create-wizard h1 { margin: 0; }
+.create-wizard select { font: inherit; color: var(--ink); background: var(--paper-deep); border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; min-height: 44px; }
+.steps { list-style: none; display: flex; gap: 4px; padding: 0; margin: 8px 0 0; overflow-x: auto; }
+.steps li { flex: 1 0 auto; }
+.step { width: 100%; display: flex; align-items: center; gap: 6px; padding: 4px 8px; min-height: 40px; font-size: .85rem; background: transparent; }
+.step .step-n {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; flex: none;
+  border: 1px solid var(--rule); font-size: .75rem;
+}
+.step.current { border-color: var(--accent); background: var(--paper-deep); }
+.step.current .step-n { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+.step.done .step-n { background: var(--gold); color: var(--paper); border-color: var(--gold); }
+@media (max-width: 640px) { .step:not(.current) .step-name { display: none; } .steps li { flex: 0 0 auto; } .steps li:has(.current) { flex: 1 0 auto; } }
+.create-step { display: grid; gap: 10px; }
+.create-step h2 { margin: 0; }
+.create-step fieldset { border: 1px solid var(--rule); border-radius: 4px; display: grid; gap: 8px; }
+.create-step legend { font-family: var(--serif); color: var(--accent); padding: 0 4px; }
+.create-step .field { display: grid; gap: 4px; }
+.create-step .field.short { max-width: 200px; }
+.create-nav { position: sticky; bottom: 0; z-index: 2; align-items: center; margin-top: 8px; }
+.choice-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.choice-cards.compact { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.choice-card {
+  position: relative; display: grid; gap: 2px; align-content: start; padding: 8px 10px; cursor: pointer;
+  border: 1px solid var(--rule); border-radius: 6px; background: var(--paper-deep);
+}
+.choice-card input { position: absolute; opacity: 0; pointer-events: none; }
+.choice-card:hover { border-color: var(--accent); }
+.choice-card.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--paper-deep)); }
+.choice-card:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; min-height: 36px; cursor: pointer;
+  border: 1px solid var(--rule); border-radius: 18px; background: var(--paper-deep); font-size: .9rem;
+}
+.chip input { min-height: auto; min-width: auto; margin: 0; }
+.chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--paper-deep)); }
+.chip.have { opacity: .6; }
+.chip:has(input:disabled:not(:checked)) { opacity: .5; cursor: default; }
+.choice-group { display: grid; gap: 4px; }
+.choice-group p { margin: 0; }
+.ability-table { width: 100%; border-collapse: collapse; }
+.ability-table th, .ability-table td { padding: 4px 6px; border-bottom: 1px solid var(--rule); text-align: center; }
+.ability-table th[scope='row'] { text-align: left; font-weight: normal; }
+.ability-table tr.important th { color: var(--accent); }
+.ability-table thead th { font-size: .8rem; color: var(--ink-soft); font-weight: normal; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.stepper button { min-width: 36px; min-height: 36px; padding: 0; }
+.origin-traits details summary { cursor: pointer; }
+.ability-summary { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 6px 0; }
+.ability-summary .ab { display: grid; justify-items: center; border: 1px solid var(--rule); border-radius: 4px; padding: 4px 0; }
+.create-wizard header.head { display: block; }
+.create-wizard header.head .row { align-items: center; margin: 0; }
+.create-wizard { grid-template-columns: minmax(0, 1fr); }
+.create-wizard .choice-card { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .choice-cards, .choice-cards.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); } .create-wizard h1 { font-size: 1.4rem; } }

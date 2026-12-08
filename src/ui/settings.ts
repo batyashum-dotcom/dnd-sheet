@@ -85,13 +85,17 @@ const load = (): Settings => {
 export const useSettings = create<SettingsState>((setState, get) => {
   const initial = load();
   applyToDocument(initial);
+  const write = (s: Settings) => {
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* приватный режим — живём без сохранения */ }
+  };
   const save = (patch: Partial<Settings>) => {
     setState(patch);
     const { set: _s, markExported: _m, snoozeBackup: _z, ...rest } = get();
-    try { localStorage.setItem(KEY, JSON.stringify(rest)); } catch { /* приватный режим — живём без сохранения */ }
+    write(rest);
     applyToDocument(rest);
   };
-  save({}); // записать firstSeenAt при первом запуске
+  // Записать firstSeenAt при первом запуске. Здесь состояния стора ещё нет — пишем загруженное.
+  write(initial);
   return {
     ...initial,
     set: save,

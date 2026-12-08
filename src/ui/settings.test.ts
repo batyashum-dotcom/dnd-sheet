@@ -47,3 +47,23 @@ describe('опыт', () => {
     expect(xpForNextLevel(20)).toBeUndefined();
   });
 });
+
+describe('сохранение настроек', () => {
+  it('загрузка приложения не затирает сохранённые настройки', async () => {
+    const { vi } = await import('vitest');
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    });
+    const saved = { lang: 'ru', theme: 'dark', progression: 'milestone', firstSeenAt: day(0) };
+    store.set('sheet.settings', JSON.stringify(saved));
+    vi.resetModules();
+    const { useSettings } = await import('./settings');
+    expect(useSettings.getState()).toMatchObject(saved);
+    expect(JSON.parse(store.get('sheet.settings')!)).toEqual(saved);
+    useSettings.getState().set({ theme: 'light' });
+    expect(JSON.parse(store.get('sheet.settings')!)).toEqual({ ...saved, theme: 'light' });
+    vi.unstubAllGlobals();
+  });
+});

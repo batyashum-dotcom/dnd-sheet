@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CharacterList } from './CharacterList';
+import { CreateWizard } from './CreateWizard';
 import { ConfirmHost } from './confirm';
 import { useRoute } from './router';
 import { Sheet } from './Sheet';
@@ -44,6 +45,7 @@ function Routes() {
     }
     return <main className="sheet"><p className="muted">{t('list.loading')}</p></main>;
   }
+  if (route.page === 'new') return <CreateWizard />;
   return <CharacterList />;
 }
 

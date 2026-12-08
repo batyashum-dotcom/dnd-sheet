@@ -178,6 +178,124 @@ function items(ed: Ed) {
   return out;
 }
 
+
+// ——— Происхождение: расы/виды, подрасы, черты, предыстории, черты (feats), языки ———
+
+const camel = (s: string) => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+/** 'skill-animal-handling' | 'animal-handling' → 'animalHandling'. */
+const skillOf = (index: string) => camel(index.replace(/^skill-/, ''));
+const SKILL_SET = new Set(['acrobatics', 'animalHandling', 'arcana', 'athletics', 'deception', 'history', 'insight', 'intimidation', 'investigation', 'medicine', 'nature', 'perception', 'performance', 'persuasion', 'religion', 'sleightOfHand', 'stealth', 'survival']);
+const isSkill = (index: string) => SKILL_SET.has(skillOf(index)) && (index.startsWith('skill-') || !index.startsWith('tool-'));
+const toolOf = (index: string) => index.replace(/^tool-/, '');
+const sizeOf = (s: string) => s.toLowerCase();
+
+function choiceOf(pc: Json): { kind: 'skill' | 'tool'; choose: number; from: string[] } | undefined {
+  if (!pc) return undefined;
+  const opts = (pc.from?.options ?? []).filter((o: Json) => o.option_type === 'reference').map((o: Json) => o.item.index as string);
+  if (!opts.length) return undefined;
+  const skills = opts.every(isSkill);
+  return { kind: skills ? 'skill' : 'tool', choose: pc.choose, from: skills ? opts.map(skillOf) : opts.map(toolOf) };
+}
+
+function origins(ed: Ed, spellIds: Set<string>) {
+  const profNames: Record<string, string> = {};
+  const traits: Record<string, Json> = {};
+  for (const t of read(ed, 'en', 'Traits')) {
+    if (t.index.startsWith('lineage-spell-')) {
+      const spell = t.index.replace('lineage-spell-', '');
+      if (spellIds.has(spell)) traits[t.index] = { name: t.name, text: '', spell };
+      continue;
+    }
+    const v: Json = { name: t.name, text: text(t.desc ?? t.description) };
+    const profs: string[] = (t.proficiencies ?? []).map((p: Json) => p.index);
+    const skills = profs.filter((x) => x.startsWith('skill-')).map(skillOf);
+    const tools = (t.proficiencies ?? []).filter((p: Json) => /tools|supplies/.test(p.index));
+    const weapons = (t.proficiencies ?? []).filter((p: Json) => !p.index.startsWith('skill-') && !/tools|supplies/.test(p.index));
+    if (skills.length) v.skills = skills;
+    if (tools.length) { v.tools = tools.map((p: Json) => toolOf(p.index)); for (const p of tools) profNames[toolOf(p.index)] = p.name.replace(/^Tool: /, ''); }
+    if (weapons.length) { v.weapons = weapons.map((p: Json) => p.index); for (const p of weapons) profNames[p.index] = p.name; }
+    const ch = choiceOf(t.proficiency_choices);
+    if (ch) {
+      v.choice = ch;
+      if (ch.kind === 'tool') for (const o of t.proficiency_choices.from.options) profNames[toolOf(o.item.index)] = o.item.name.replace(/^Tool: /, '');
+    }
+    if (t.language_options) v.choice = { kind: 'language', choose: t.language_options.choose };
+    if (ed === '2024' && t.index === 'versatile') v.choice = { kind: 'feat', choose: 1 };
+    if (typeof t.speed === 'number') v.speed = t.speed;
+    traits[t.index] = v;
+  }
+
+  const bonusesOf = (list: Json[] = []) => {
+    const b: Record<string, number> = {};
+    for (const x of list) b[x.ability_score.index] = x.bonus;
+    return Object.keys(b).length ? b : undefined;
+  };
+
+  const subspecies: Json[] = [];
+  if (ed === '2014') {
+    for (const s of read(ed, 'en', 'Subraces')) {
+      subspecies.push({ id: s.index, name: s.name, parent: s.race.index, text: text(s.desc), ...(bonusesOf(s.ability_bonuses) ? { bonuses: bonusesOf(s.ability_bonuses) } : {}), traits: s.racial_traits.map((t: Json) => ({ id: t.index, level: 1 })) });
+    }
+    // Драконорождённый: происхождение от дракона — тоже выбор «подрасы» (без бонусов).
+    for (const t of read(ed, 'en', 'Traits').filter((x) => x.parent?.index === 'draconic-ancestry')) {
+      subspecies.push({ id: t.index, name: t.name, parent: 'dragonborn', traits: [{ id: t.index, level: 1 }] });
+    }
+  } else {
+    for (const s of read(ed, 'en', 'Subspecies')) {
+      subspecies.push({ id: s.index, name: s.name, parent: s.species.index, traits: s.traits.filter((t: Json) => traits[t.index]).map((t: Json) => ({ id: t.index, level: t.level ?? 1 })) });
+    }
+  }
+
+  const species: Json[] = read(ed, 'en', ed === '2014' ? 'Races' : 'Species').map((r) => {
+    const opts = (r.size_options?.from?.options ?? []).map((o: Json) => sizeOf(o.size));
+    const bonusChoice = r.ability_bonus_options ? {
+      choose: r.ability_bonus_options.choose,
+      amount: r.ability_bonus_options.from.options[0].bonus,
+      from: r.ability_bonus_options.from.options.map((o: Json) => o.ability_score.index),
+    } : undefined;
+    return {
+      id: r.index, name: r.name, speed: r.speed,
+      sizes: opts.length ? opts : [sizeOf(r.size)],
+      ...(bonusesOf(r.ability_bonuses) ? { bonuses: bonusesOf(r.ability_bonuses) } : {}),
+      ...(bonusChoice ? { bonusChoice } : {}),
+      languages: (r.languages ?? []).map((l: Json) => l.index),
+      ...(r.language_options ? { languageChoice: r.language_options.choose } : {}),
+      traits: r.traits.map((t: Json) => t.index).filter((id: string) => traits[id]),
+      subs: subspecies.filter((s) => s.parent === r.index).map((s) => s.id),
+    };
+  });
+
+  const backgrounds = read(ed, 'en', 'Backgrounds').map((b) => {
+    const profs: Json[] = b.starting_proficiencies ?? b.proficiencies ?? [];
+    const tools = profs.filter((p) => p.index.startsWith('tool-'));
+    for (const p of tools) profNames[toolOf(p.index)] = p.name.replace(/^Tool: /, '');
+    const tc = choiceOf(b.proficiency_choices?.[0]);
+    if (tc) for (const o of b.proficiency_choices[0].from.options) profNames[toolOf(o.item.index)] = o.item.name.replace(/^Tool: /, '');
+    return {
+      id: b.index, name: b.name,
+      skills: profs.filter((p) => p.index.startsWith('skill-')).map((p) => skillOf(p.index)),
+      tools: tools.map((p) => toolOf(p.index)),
+      ...(tc ? { toolChoice: tc } : {}),
+      ...(b.language_options ? { languageChoice: b.language_options.choose } : {}),
+      ...(b.ability_scores ? { abilities: b.ability_scores.map((a: Json) => a.index) } : {}),
+      ...(b.feat ? { feat: b.feat.index, ...(b.feat.note ? { featNote: b.feat.note } : {}) } : {}),
+      ...(b.feature ? { feature: { name: b.feature.name, text: text(b.feature.desc) } } : {}),
+    };
+  });
+
+  const feats = read(ed, 'en', 'Feats').map((f) => ({ id: f.index, name: f.name, text: text(f.desc ?? f.description), ...(f.type ? { type: f.type } : {}) }));
+  const languages = Object.fromEntries(read(ed, 'en', 'Languages').map((l) => [l.index, l.name]));
+
+  const classSkills: Record<string, Json> = {};
+  for (const c of read(ed, 'en', 'Classes')) {
+    const ch = choiceOf(c.proficiency_choices?.[0]);
+    if (!ch || ch.kind !== 'skill') throw new Error(`Навыки класса ${c.index}`);
+    classSkills[c.index] = { choose: ch.choose, from: ch.from };
+  }
+  for (const [k, v] of Object.entries(traits)) for (const s of v.skills ?? []) if (!SKILL_SET.has(s)) throw new Error(`Навык ${s} в ${k}`);
+  return { species, subspecies, traits, backgrounds, feats, languages, classSkills, profNames };
+}
+
 // ——— Русский слой ———
 
 const CAST_TIME_RU: [RegExp, string][] = [
@@ -192,7 +310,7 @@ const CAST_TIME_RU: [RegExp, string][] = [
   [/^24 hours$/i, '24 часа'],
 ];
 
-function ruLayer(ed: Ed, core: { features: Json[]; spells: Json[]; items: Json[]; subclasses: Json[] }) {
+function ruLayer(ed: Ed, core: { features: Json[]; spells: Json[]; items: Json[]; subclasses: Json[]; origins: ReturnType<typeof origins> }) {
   const byIdx = (name: string) => new Map(read('2014', 'ru', name).map((x) => [x.index, x]));
   const enByIdx = (name: string) => new Map(read('2014', 'en', name).map((x) => [x.index, x]));
   const ruSpells = byIdx('Spells'), enSpells = enByIdx('Spells');
@@ -240,7 +358,27 @@ function ruLayer(ed: Ed, core: { features: Json[]; spells: Json[]; items: Json[]
   const manual = existsSync(MANUAL) ? JSON.parse(readFileSync(MANUAL, 'utf8')) : {};
   // Состояния: русский текст 5e-bits — по правилам 2014; для 2024 берём только название.
   const conditions = Object.fromEntries(read('2014', 'ru', 'Conditions').map((x) => [x.index, ed === '2014' ? { name: x.name, text: text(x.desc) } : { name: x.name }]));
-  const layer: Json = { spells, items, features, subclasses, damageTypes, schools, mastery: {}, conditions };
+  // Происхождение: ru-данные 5e-bits по id (2014), затем наш словарь по английскому названию.
+  const names: Record<string, string> = manual.originNames ?? {};
+  const ruBy = (file: string) => new Map(read('2014', 'ru', file).map((x) => [x.index, x.name as string]));
+  const ruTraits = ruBy('Traits'), ruSubr = ruBy('Subraces'), ruBg = ruBy('Backgrounds'), ruLang = ruBy('Languages');
+  const pick = (by: Map<string, string> | undefined, id: string, en: string) => (ed === '2014' ? by?.get(id) : undefined) ?? names[en];
+  const o = core.origins;
+  const nameMap = (list: { id: string; name: string }[], by?: Map<string, string>) =>
+    Object.fromEntries(list.map((x) => [x.id, pick(by, x.id, x.name)]).filter(([, v]) => v));
+  const origin = {
+    species: nameMap(o.species),
+    subspecies: nameMap(o.subspecies, ruSubr),
+    subspeciesText: ed === '2014' ? Object.fromEntries(read('2014', 'ru', 'Subraces').map((x) => [x.index, text(x.desc)])) : {},
+    traits: nameMap(Object.entries(o.traits).map(([id, t]) => ({ id, name: t.name })), ruTraits),
+    backgrounds: Object.fromEntries(o.backgrounds.map((b: Json) => [b.id, { name: pick(ruBg, b.id, b.name), ...(b.feature && names[b.feature.name] ? { feature: names[b.feature.name] } : {}) }]).filter(([, v]) => (v as Json).name)),
+    feats: nameMap(o.feats),
+    languages: Object.fromEntries(Object.entries(o.languages).map(([id, en]) => [id, ruLang.get(id) ?? names[en as string]]).filter(([, v]) => v)),
+    profNames: Object.fromEntries(Object.entries(o.profNames).map(([id, en]) => [id, ruEq.get(id)?.name ?? names[en]]).filter(([, v]) => v)),
+  };
+  // Заклинания рас (2024) называются как заклинания.
+  for (const [id, t] of Object.entries(o.traits)) if (t.spell && spells[t.spell]?.name) origin.traits[id] = spells[t.spell].name;
+  const layer: Json = { spells, items, features, subclasses, damageTypes, schools, mastery: {}, conditions, origins: origin };
   for (const src of [manual.all, manual[ed]]) {
     if (!src) continue;
     for (const [kind, entries] of Object.entries(src as Record<string, Record<string, Json>>)) {
@@ -258,12 +396,13 @@ function ruLayer(ed: Ed, core: { features: Json[]; spells: Json[]; items: Json[]
 mkdirSync(OUT, { recursive: true });
 const source = readFileSync(join(RAW, 'SOURCE'), 'utf8').trim();
 for (const ed of ['2014', '2024'] as const) {
-  const core = { subclasses: subclasses(ed), features: features(ed), spells: spells(ed), items: items(ed) };
+  const sp = spells(ed);
+  const core = { subclasses: subclasses(ed), features: features(ed), spells: sp, items: items(ed), origins: origins(ed, new Set(sp.map((s) => s.id))) };
   const conditions = Object.fromEntries(read(ed, 'en', 'Conditions').map((x) => [x.index, { name: x.name, text: text(x.desc ?? x.description) }]));
   const data = { edition: ed, source, ...core, conditions, damageTypes: Object.fromEntries(read(ed, 'en', 'Damage-Types').map((d) => [d.index, d.name.toLowerCase()])), schools: Object.fromEntries(read(ed, 'en', 'Magic-Schools').map((d) => [d.index, d.name])), mastery: Object.fromEntries(read(ed, 'en', 'Weapon-Mastery-Properties').map((d) => [d.index, d.name])) };
   writeFileSync(join(OUT, `${ed}.json`), JSON.stringify(data));
   const ru = ruLayer(ed, core);
   writeFileSync(join(OUT, `${ed}.ru.json`), JSON.stringify(ru));
   const n = (o: object) => Object.keys(o).length;
-  console.log(`${ed}: умений ${core.features.length}, подклассов ${core.subclasses.length}, заклинаний ${core.spells.length}, предметов ${core.items.length}; ru: заклинаний ${n(ru.spells)}, предметов ${n(ru.items)}, умений ${n(ru.features)}`);
+  console.log(`${ed}: рас ${core.origins.species.length}, подрас ${core.origins.subspecies.length}, предысторий ${core.origins.backgrounds.length}, черт ${core.origins.feats.length}; ru: рас ${n(ru.origins.species)}, черт рас ${n(ru.origins.traits)}/${n(core.origins.traits)}, владений ${n(ru.origins.profNames)}/${n(core.origins.profNames)}; умений ${core.features.length}, подклассов ${core.subclasses.length}, заклинаний ${core.spells.length}, предметов ${core.items.length}; ru: заклинаний ${n(ru.spells)}, предметов ${n(ru.items)}, умений ${n(ru.features)}`);
 }
