@@ -1,5 +1,5 @@
 import type { Character } from '../model/schema';
-import { compute, type Computed, type Part } from './modifiers';
+import { compute, part, type Computed, type Part } from './modifiers';
 
 export const averageHitDie = (die: number): number => die / 2 + 1;
 
@@ -11,22 +11,31 @@ export const averageHitDie = (die: number): number => die / 2 + 1;
 export function maxHp(c: Character, conMod: number, halved: boolean): Computed {
   if (c.hp.maxOverride !== undefined) {
     const v = halved ? Math.floor(c.hp.maxOverride / 2) : c.hp.maxOverride;
-    return { value: v, calculated: v, parts: [{ label: 'Вручную', value: c.hp.maxOverride }], overridden: true, modified: false };
+    return { value: v, calculated: v, parts: [part('part.manual', 'Вручную', c.hp.maxOverride)], overridden: true, modified: false };
   }
   let total = 0;
+  let levels = 0;
+  const parts: Part[] = [];
   c.classes.forEach((cl, ci) => {
+    const dice: number[] = [];
     for (let lvl = 1; lvl <= cl.level; lvl++) {
       const isFirst = ci === 0 && lvl === 1;
       const roll = cl.hpRolls[lvl - 1];
       const die = isFirst ? cl.hitDie : (roll ?? averageHitDie(cl.hitDie));
+      dice.push(die);
       total += Math.max(1, die + conMod);
+      levels++;
     }
+    // «Воин (d10): 10 + 6 + 6» — первый уровень максимум, дальше броски или среднее.
+    if (dice.length) parts.push(part('part.hitDice', 'Кости хитов', dice.reduce((a, b) => a + b, 0), { name: { ...cl.entry.name }, params: { die: cl.hitDie, dice: dice.join(' + ') } }));
   });
-  const parts: Part[] = [{ label: 'Кости хитов + Тел', value: total }];
+  const diceSum = parts.reduce((s, p) => s + p.value, 0);
+  // Тел. за каждый уровень (каждый уровень даёт минимум 1 хит — тогда слагаемое меньше).
+  if (levels) parts.push(part('part.conPerLevel', 'Тел за уровни', total - diceSum, { params: { mod: conMod >= 0 ? `+${conMod}` : `−${-conMod}`, levels } }));
   const r = compute(c, parts, ['hp.max']);
   if (halved) {
     const half = Math.floor(r.value / 2);
-    return { ...r, value: half, parts: [...r.parts, { label: 'Истощение (½)', value: half - r.value }] };
+    return { ...r, value: half, parts: [...r.parts, part('part.exhaustionHalf', 'Истощение (½)', half - r.value)] };
   }
   return r;
 }

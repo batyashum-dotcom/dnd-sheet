@@ -4,6 +4,9 @@ export const ABILITY_ABBR: Record<Ability, string> = {
   str: 'Сил', dex: 'Лов', con: 'Тел', int: 'Инт', wis: 'Мдр', cha: 'Хар',
 };
 
+/** Слагаемое «модификатор характеристики». */
+export const abilityPart = (a: Ability, value: number) => ({ label: ABILITY_ABBR[a], value, key: `ability.${a}` });
+
 export const abilityModifier = (score: number): number => Math.floor((score - 10) / 2);
 
 /** Бонус мастерства по общему уровню: 1–4 → +2 … 17–20 → +6. */

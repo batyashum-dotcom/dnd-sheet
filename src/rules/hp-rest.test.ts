@@ -18,6 +18,19 @@ describe('максимум хитов', () => {
     expect(maxHp(c, 0, false).value).toBe(10 + 3 + 4);
   });
 
+  it('расшифровка: кости по классам и Телосложение за уровни', () => {
+    const c = char('2024', {
+      classes: [cls('fighter', 2, { hitDie: 10, hpRolls: [10, 3] }), cls('wizard', 1, { hitDie: 6 })],
+    });
+    const r = maxHp(c, 2, false);
+    expect(r.parts.map((p) => [p.key, p.value, p.params])).toEqual([
+      ['part.hitDice', 13, { die: 10, dice: '10 + 3' }],
+      ['part.hitDice', 4, { die: 6, dice: '4' }],
+      ['part.conPerLevel', 6, { mod: '+2', levels: 3 }],
+    ]);
+    expect(r.parts.reduce((s, p) => s + p.value, 0)).toBe(r.value);
+  });
+
   it('каждый уровень даёт минимум 1 хит', () => {
     const c = char('2024', { classes: [cls('wizard', 2, { hitDie: 6, hpRolls: [6, 1] })] });
     expect(maxHp(c, -3, false).value).toBe(3 + 1);

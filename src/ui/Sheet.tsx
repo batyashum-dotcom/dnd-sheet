@@ -3,7 +3,11 @@ import { XpLine } from './XpLine';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ABILITIES, type Localized } from '../model/schema';
-import { deriveSheet, localizeDamageType, skillsByAbility, type Computed } from '../rules';
+import { deriveSheet, localizeDamageType, proficiencyBonus, skillsByAbility } from '../rules';
+import { Explain, Stat, usePartLabel } from './Breakdown';
+import { BlockEditor, EditBlockButton, type Block } from './edit/BlockEditor';
+import { DeathSaves } from './DeathSaves';
+import { InventoryPanel } from './InventoryPanel';
 import type { Character } from '../model/schema';
 import { downloadJson } from './download';
 import { Editor } from './edit/Editor';
@@ -47,16 +51,6 @@ function Pips({ total, used, onChange, label }: { total: number; used: number; o
   );
 }
 
-/** Число с разбивкой в подсказке и отметкой, если значение изменено вручную. */
-function Stat({ c, sign = false }: { c: Computed; sign?: boolean }) {
-  const tip = c.parts.map((p) => `${p.label} ${signed(p.value)}`).join('\n');
-  return (
-    <span className={c.overridden ? 'stat overridden' : c.modified ? 'stat modified' : 'stat'} title={tip}>
-      {sign ? signed(c.value) : c.value}
-    </span>
-  );
-}
-
 export function Sheet({ character: c }: { character: Character }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'ru' | 'en';
@@ -66,6 +60,8 @@ export function Sheet({ character: c }: { character: Character }) {
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [showPortrait, setShowPortrait] = useState(false);
   const [rest, setRest] = useState<'short' | 'long' | null>(null);
+  const [block, setBlock] = useState<Block | null>(null);
+  const partLabel = usePartLabel();
 
   // Ctrl/Cmd+Z — отмена, Ctrl/Cmd+Shift+Z и Ctrl+Y — повтор.
   // В полях ввода оставляем родную отмену браузера (по буквам).
@@ -129,13 +125,19 @@ export function Sheet({ character: c }: { character: Character }) {
                 {loc(cl.entry.name)} {cl.level} <em className="ed">{cl.entry.edition}</em>
               </span>
             ))}
-            <span>· {t('sheet.level')} {s.totalLevel} · {t('sheet.pb')} {signed(s.proficiencyBonus)}</span>
+            <span>· {t('sheet.level')} {s.totalLevel} · {t('sheet.pb')}{' '}
+              <Explain display={signed(s.proficiencyBonus)} title={t('sheet.pb')}
+                rows={[{ label: t('part.totalLevel'), value: String(s.totalLevel) }]} total={signed(proficiencyBonus(Math.max(1, s.totalLevel)))}
+                note={t('part.pbRule')} /></span>
             <button className="levelup-btn" onClick={() => setShowLevelUp(true)} disabled={showLevelUp}>+1 {t('sheet.level').toLowerCase()}</button>
           </div>
           <XpLine c={c} />
         </div>
         </div>
-        <HeaderTools />
+        <div className="head-tools">
+          <HeaderTools />
+          {!editing && <EditBlockButton block="header" onEdit={setBlock} />}
+        </div>
       </header>
 
       {error && <p className="frame note error" role="alert">{error}</p>}
@@ -146,66 +148,74 @@ export function Sheet({ character: c }: { character: Character }) {
       )}
       {showLevelUp && <LevelUpWizard character={c} onClose={() => setShowLevelUp(false)} />}
       {showSnapshots && <SnapshotsPanel onClose={() => setShowSnapshots(false)} />}
+      {block && <BlockEditor block={block} onClose={() => setBlock(null)} />}
       <UndoToast />
 
       {editing ? <Editor /> : <>
       <section className="frame vitals">
-        <div className="box"><label>{t('sheet.ac')}</label><Stat c={s.armorClass} /></div>
-        <div className="box"><label>{t('sheet.initiative')}</label><Stat c={s.initiative} sign /></div>
+        <EditBlockButton block="vitals" onEdit={setBlock} />
+        <div className="box"><label>{t('sheet.ac')}</label><Stat c={s.armorClass} title={t('sheet.ac')} /></div>
+        <div className="box"><label>{t('sheet.initiative')}</label><Stat c={s.initiative} sign title={t('sheet.initiative')} /></div>
         <div className="box">
           <label>{t('sheet.speed')}</label>
-          {s.speed.walk && <span><Stat c={s.speed.walk} /> {t('sheet.ft')}</span>}
+          {s.speed.walk && <Stat c={s.speed.walk} title={`${t('sheet.speed')}: ${t('speed.walk')}`} suffix={t('sheet.ft')} />}
+          {(['fly', 'swim', 'climb', 'burrow'] as const).map((k) => s.speed[k] && (
+            <span key={k} className="small">{t(`speed.${k}`)} <Stat c={s.speed[k]!} title={`${t('sheet.speed')}: ${t(`speed.${k}`)}`} suffix={t('sheet.ft')} /></span>
+          ))}
         </div>
         <div className="box hp">
           <label>{t('sheet.hp')}</label>
           <span className="stat">
-            {s.hp.current} / <Stat c={s.hp.max} />
+            {s.hp.current} / <Stat c={s.hp.max} title={t('part.hpMax')} />
             {s.hp.temp > 0 && <small> +{s.hp.temp}</small>}
           </span>
           <div className="hp-controls">
-            <input inputMode="numeric" value={hpInput} onChange={(e) => setHpInput(e.target.value)} placeholder="0" />
+            <input inputMode="numeric" value={hpInput} onChange={(e) => setHpInput(e.target.value)} placeholder="0" aria-label={t('sheet.hp')} />
             <button onClick={() => applyHp('damage')}>{t('sheet.damage')}</button>
             <button onClick={() => applyHp('heal')}>{t('sheet.heal')}</button>
             <button onClick={() => applyHp('temp')}>{t('sheet.temp')}</button>
           </div>
-          {s.hp.current === 0 && s.hp.max.value > 0 && (
-            <div className="death-saves">
-              <span>{t('sheet.deathSaves')}</span>
-              <span>{t('sheet.successes')} <Pips total={3} used={3 - c.hp.deathSaves.successes} label={t('sheet.successes')}
-                onChange={(u) => mutate((d) => { d.hp.deathSaves.successes = 3 - u; }, { key: 'toast.deathSave' })} /></span>
-              <span>{t('sheet.failures')} <Pips total={3} used={3 - c.hp.deathSaves.failures} label={t('sheet.failures')}
-                onChange={(u) => mutate((d) => { d.hp.deathSaves.failures = 3 - u; }, { key: 'toast.deathSave' })} /></span>
-            </div>
-          )}
         </div>
       </section>
+
+      <DeathSaves c={c} s={s} />
 
       <ConditionsPanel c={c} s={s} />
 
       <section className="frame abilities">
-        {ABILITIES.map((a) => (
-          <div key={a} className="box ability">
-            <label>{t(`ability.${a}`)}</label>
-            <span className="mod">{signed(s.abilities[a].modifier)}</span>
-            <Stat c={s.abilities[a]} />
-          </div>
-        ))}
+        <EditBlockButton block="abilities" onEdit={setBlock} />
+        {ABILITIES.map((a) => {
+          const ab = s.abilities[a];
+          const name = t(`ability.${a}`);
+          return (
+            <div key={a} className="box ability">
+              <label>{name}</label>
+              <Explain className="mod" display={signed(ab.modifier)} title={`${name}: ${t('part.modifier')}`}
+                rows={[
+                  ...ab.parts.map((p, i) => ({ label: partLabel(p), value: i === 0 ? String(p.value) : signed(p.value) })),
+                  { label: t('part.score'), value: String(ab.value) },
+                ]}
+                total={signed(ab.modifier)} note={t('part.modRule', { score: ab.value, mod: signed(ab.modifier) })} />
+              <Stat c={ab} title={name} />
+            </div>
+          );
+        })}
       </section>
 
       <div className="cols">
         <section className="frame">
-          <h2>{t('sheet.saves')}</h2>
+          <div className="section-head"><h2>{t('sheet.saves')}</h2><EditBlockButton block="proficiencies" onEdit={setBlock} /></div>
           <ul className="list">
             {ABILITIES.map((a) => (
               <li key={a}>
                 <span className={s.saves[a].proficient ? 'dot on' : 'dot'} /> {t(`ability.${a}`)}
                 {s.saves[a].disadvantage && <em className="dis">↓</em>}
                 {s.saves[a].autoFail && <em className="dis" title={t('cond.autoFail')}>✗ {t('cond.autoFail')}</em>}
-                <Stat c={s.saves[a]} sign />
+                <Stat c={s.saves[a]} sign title={`${t('sheet.save')}: ${t(`ability.${a}`)}`} />
               </li>
             ))}
           </ul>
-          <h2>{t('sheet.skills')}</h2>
+          <div className="section-head"><h2>{t('sheet.skills')}</h2></div>
           {skillsByAbility().map((g) => (
             <div key={g.ability} className="skill-group">
               <h3>{t(`ability.${g.ability}`)} <span className="muted small">{signed(s.abilities[g.ability].modifier)}</span></h3>
@@ -214,32 +224,43 @@ export function Sheet({ character: c }: { character: Character }) {
                   <li key={k}>
                     <span className={`dot p${s.skills[k].proficiency * 2}`} /> {t(`skill.${k}`)}
                     {s.skills[k].disadvantage && <em className="dis">↓</em>}
-                    <Stat c={s.skills[k]} sign />
+                    <Stat c={s.skills[k]} sign title={t(`skill.${k}`)} />
                   </li>
                 ))}
               </ul>
             </div>
           ))}
-          <p className="passive">{t('sheet.passivePerception')}: <Stat c={s.passive.perception} /></p>
+          <p className="passive">{t('sheet.passivePerception')}: <Stat c={s.passive.perception} title={t('sheet.passivePerception')} /></p>
         </section>
 
         <section className="frame">
-          <h2>{t('sheet.attacks')}</h2>
+          <div className="section-head"><h2>{t('sheet.attacks')}</h2><EditBlockButton block="attacks" onEdit={setBlock} /></div>
+          {s.attacks.length === 0 && <p className="muted small">{t('sheet.noAttacks')}</p>}
           <ul className="list">
             {s.attacks.map((a) => (
               <li key={a.itemId}>
-                {loc(a.name)} <Stat c={a.toHit} sign /> <span className="dmg">{a.damage} {localizeDamageType(a.damageType, lang)}</span>
+                {loc(a.name)} <Stat c={a.toHit} sign title={`${loc(a.name)}: ${t('part.toHit')}`} />{' '}
+                <Explain className="dmg" display={`${a.damage} ${localizeDamageType(a.damageType, lang)}`} title={`${loc(a.name)}: ${t('part.damage')}`}
+                  rows={[
+                    { label: t('part.weaponDie'), value: a.damageDie },
+                    ...a.damageParts.map((p) => ({ label: partLabel(p), value: signed(p.value) })),
+                    ...(a.versatileDamage ? [{ label: t('part.versatile'), value: a.versatileDamage, muted: true }] : []),
+                  ]}
+                  total={a.damage} />
               </li>
             ))}
           </ul>
 
-          <h2>{t('sheet.spellcasting')}</h2>
-          {s.spellcasting.map((sc) => (
-            <p key={sc.classId}>
-              {loc(c.classes.find((cl) => cl.id === sc.classId)?.entry.name)}: {t('sheet.saveDC')} <Stat c={sc.saveDC} />,{' '}
-              {t('sheet.spellAttack')} <Stat c={sc.attack} sign />
-            </p>
-          ))}
+          <div className="section-head"><h2>{t('sheet.spellcasting')}</h2><EditBlockButton block="spellcasting" onEdit={setBlock} /></div>
+          {s.spellcasting.map((sc) => {
+            const cls = loc(c.classes.find((cl) => cl.id === sc.classId)?.entry.name);
+            return (
+              <p key={sc.classId}>
+                {cls}: {t('sheet.saveDC')} <Stat c={sc.saveDC} title={`${cls}: ${t('sheet.saveDC')}`} />,{' '}
+                {t('sheet.spellAttack')} <Stat c={sc.attack} sign title={`${cls}: ${t('sheet.spellAttack')}`} />
+              </p>
+            );
+          })}
           {s.slots.slots.length === 0 && s.slots.pact.count === 0 && <p className="muted">{t('sheet.noSlots')}</p>}
           <ul className="list">
             {s.slots.slots.map((n, i) => (
@@ -258,7 +279,8 @@ export function Sheet({ character: c }: { character: Character }) {
             )}
           </ul>
 
-          <h2>{t('sheet.resources')}</h2>
+          <div className="section-head"><h2>{t('sheet.resources')}</h2><EditBlockButton block="resources" onEdit={setBlock} /></div>
+          {s.resources.length === 0 && <p className="muted small">{t('sheet.noResources')}</p>}
           <ul className="list">
             {s.resources.map((r) => (
               <li key={r.id}>
@@ -274,11 +296,10 @@ export function Sheet({ character: c }: { character: Character }) {
 
           <h2>{t('sheet.exhaustion')}: {s.exhaustion.level}</h2>
           <div className="row">
-            <button onClick={() => setExhaustion(s.exhaustion.level - 1)}>−</button>
-            <button onClick={() => setExhaustion(s.exhaustion.level + 1)}>+</button>
+            <button onClick={() => setExhaustion(s.exhaustion.level - 1)} aria-label={`${t('sheet.exhaustion')} −1`}>−</button>
+            <button onClick={() => setExhaustion(s.exhaustion.level + 1)} aria-label={`${t('sheet.exhaustion')} +1`}>+</button>
           </div>
 
-          <p>{t('sheet.carried')}: {s.encumbrance.carried} / {s.encumbrance.capacity} lb</p>
           <div className="row">
             <button onClick={() => setRest('short')}>{t('sheet.shortRest')}…</button>
             <button onClick={() => setRest('long')}>{t('sheet.longRest')}…</button>
@@ -286,7 +307,8 @@ export function Sheet({ character: c }: { character: Character }) {
           {rest && <RestWizard key={rest} kind={rest} character={c} onClose={() => setRest(null)} />}
         </section>
       </div>
-      <SheetLists c={c} />
+      <InventoryPanel c={c} s={s} onEdit={setBlock} />
+      <SheetLists c={c} onEdit={setBlock} />
       </>}
     </main>
   );

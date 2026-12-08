@@ -3,9 +3,10 @@ import type { Character, Feature, Localized, SpellEntry } from '../model/schema'
 import { SpellFacts } from './SrdPicker';
 import { EntryText, useSrdRecord } from './SrdText';
 import { useSheet } from './store';
+import { EditBlockButton, type Block } from './edit/BlockEditor';
 
 /** Умения и заклинания на листе: названия, описание по нажатию, подготовка заклинаний. */
-export function SheetLists({ c }: { c: Character }) {
+export function SheetLists({ c, onEdit }: { c: Character; onEdit: (b: Block) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'ru' | 'en';
   const loc = (l?: Localized) => l?.[lang] ?? l?.en ?? l?.ru ?? '';
@@ -18,7 +19,7 @@ export function SheetLists({ c }: { c: Character }) {
   return (
     <div className="cols">
       <section className="frame">
-        <h2>{t('sheet.features')}</h2>
+        <div className="section-head"><h2>{t('sheet.features')}</h2><EditBlockButton block="features" onEdit={onEdit} /></div>
         {c.features.length === 0 ? <p className="muted">{t('sheet.noFeatures')}</p> : (
           <ul className="list entries">
             {c.features.map((f) => <FeatureRow key={f.id} f={f} label={loc(f.entry.name)} sub={f.classId ? className(f.classId) : t(`origin.${f.origin}`)} />)}
@@ -26,7 +27,7 @@ export function SheetLists({ c }: { c: Character }) {
         )}
       </section>
       <section className="frame">
-        <h2>{t('sheet.spells')}</h2>
+        <div className="section-head"><h2>{t('sheet.spells')}</h2><EditBlockButton block="spells" onEdit={onEdit} /></div>
         {c.spells.length === 0 ? <p className="muted">{t('sheet.noSpells')}</p> : (
           [...byLevel.keys()].sort((a, b) => a - b).map((lvl) => (
             <div key={lvl}>

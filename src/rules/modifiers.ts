@@ -1,10 +1,19 @@
-import type { Character, Modifier, StatPath } from '../model/schema';
+import type { Character, Localized, Modifier, StatPath } from '../model/schema';
 
 /** Слагаемое итогового значения — для подсказки «10 + Лов 3 + щит 2 = 15». */
 export interface Part {
+  /** Подпись для людей (русская или введённая игроком). */
   label: string;
   value: number;
+  /** Ключ перевода (part.*, ability.*, …) — интерфейс показывает его вместо label. */
+  key?: string;
+  /** Параметры перевода; name — название (класса, доспеха) на двух языках. */
+  params?: Record<string, string | number>;
+  name?: Localized;
 }
+
+/** Слагаемое с ключом перевода. */
+export const part = (key: string, label: string, value: number, extra: Pick<Part, 'params' | 'name'> = {}): Part => ({ label, value, key, ...extra });
 
 export interface Computed {
   value: number;

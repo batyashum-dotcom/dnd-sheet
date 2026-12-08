@@ -62,7 +62,12 @@
     "spells": "Spells",
     "noFeatures": "No features yet — add them in the editor.",
     "noSpells": "No spells yet.",
-    "cantrips": "Cantrips"
+    "cantrips": "Cantrips",
+    "inventory": "Inventory",
+    "money": "Money",
+    "noAttacks": "No weapon in hand. Equip one in the inventory.",
+    "noResources": "No resources.",
+    "save": "Saving throw"
   },
   "list": {
     "title": "Characters",
@@ -357,7 +362,10 @@
     "portrait": "Portrait updated",
     "portraitRemoved": "Portrait removed",
     "xp": "XP {{n}}",
-    "removed": "Removed: {{name}}"
+    "removed": "Removed: {{name}}",
+    "equipped": "Equipped: {{name}}",
+    "unequipped": "Unequipped: {{name}}",
+    "charges": "Charges: {{name}}"
   },
   "snapshots": {
     "title": "Snapshots",
@@ -657,5 +665,70 @@
     "afterHint": "The sheet opens once the character is created. Add equipment and spells from the reference in the editor.",
     "subrace": "Subrace",
     "and": "and"
+  },
+  "part": {
+    "how": "tap to see how it is calculated",
+    "total": "Total",
+    "max": "max +{{max}}",
+    "baseScore": "Base score",
+    "base": "Base",
+    "proficiency": "Proficiency bonus",
+    "halfProf": "Half proficiency bonus",
+    "expertise": "Expertise (×2)",
+    "exhaustion": "Exhaustion",
+    "exhaustionHalf": "Exhaustion (HP maximum ×½)",
+    "disadvantage": "Disadvantage (passive −5)",
+    "baseSpeed": "Base speed",
+    "heavyArmor": "Heavy armor too heavy",
+    "encumbrance": "Encumbrance",
+    "unarmored": "No armor",
+    "unarmoredDefense": "Unarmored Defense",
+    "magic": "Magic bonus",
+    "manual": "Set manually",
+    "hitDice": "{{name}} (d{{die}}): {{dice}}",
+    "conPerLevel": "Constitution {{mod}} × {{levels}} lvl",
+    "hpMax": "Hit point maximum",
+    "totalLevel": "Character level",
+    "pbRule": "Proficiency bonus: +2 at levels 1–4, +1 every 4 levels, up to +6 at 17–20.",
+    "modifier": "modifier",
+    "score": "Ability score",
+    "modRule": "Modifier = (score − 10) ÷ 2, rounded down: ({{score}} − 10) ÷ 2 → {{mod}}.",
+    "toHit": "attack bonus",
+    "damage": "damage",
+    "weaponDie": "Weapon damage die",
+    "versatile": "Two-handed (versatile)",
+    "overridden": "Set manually to {{value}}. By the rules it would be {{calculated}}.",
+    "modifiedNote": "Includes your own modifiers — edit them under Modifiers."
+  },
+  "block": {
+    "header": "Basics and classes",
+    "vitals": "AC, hit points and speed",
+    "abilities": "Abilities",
+    "proficiencies": "Saving throws and skills",
+    "attacks": "Attacks and weapons",
+    "spellcasting": "Spellcasting",
+    "resources": "Resources",
+    "features": "Features & traits",
+    "spells": "Spells",
+    "inventory": "Inventory and money"
+  },
+  "death": {
+    "reset": "Reset",
+    "dead": "The character is dead (3 failures).",
+    "stable": "Stable (3 successes): 0 HP and unconscious, but no more rolls.",
+    "rollHint": "At 0 HP: roll a d20 at the start of your turn. 10+ is a success, 1 counts as two failures, 20 — get up with 1 HP.",
+    "idleHint": "Rolled when hit points drop to 0. Marks reset when you are healed."
+  },
+  "inv": {
+    "empty": "The inventory is empty. Add items with ✎ or from the reference.",
+    "rates": "1 pp = 10 gp, 1 gp = 2 ep = 10 sp = 100 cp.",
+    "charges": "Charges",
+    "equip": "Equip",
+    "unequip": "Unequip",
+    "coins": "Coins",
+    "notCounted": "not counted",
+    "capacity": "Carrying capacity (Strength {{str}} × 15)",
+    "attuned": "Attuned: {{n}}/{{max}}",
+    "tooManyAttuned": "— more than three is not allowed"
   }
 }

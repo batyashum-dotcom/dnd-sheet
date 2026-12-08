@@ -1,6 +1,6 @@
 import type { Ability, Character, Edition, Item, Localized } from '../model/schema';
-import { ABILITY_ABBR } from './core';
-import { compute, type Computed } from './modifiers';
+import { abilityPart } from './core';
+import { compute, part, type Computed, type Part } from './modifiers';
 
 export interface WeaponAttack {
   itemId: string;
@@ -9,6 +9,9 @@ export interface WeaponAttack {
   toHit: Computed;
   /** '1d8+3' */
   damage: string;
+  /** Из чего бонус урона: модификатор и магия (кость — в damageDie). */
+  damageDie: string;
+  damageParts: Part[];
   versatileDamage?: string;
   damageType: string;
   mastery?: string;
@@ -38,10 +41,10 @@ export function weaponAttacks(
       const toHit = compute(
         c,
         [
-          { label: ABILITY_ABBR[ability], value: mod },
-          ...(w.proficient ? [{ label: 'Мастерство', value: pb }] : []),
-          ...(w.magicBonus ? [{ label: 'Магия', value: w.magicBonus }] : []),
-          ...(d20Penalty ? [{ label: 'Истощение', value: d20Penalty }] : []),
+          abilityPart(ability, mod),
+          ...(w.proficient ? [part('part.proficiency', 'Мастерство', pb)] : []),
+          ...(w.magicBonus ? [part('part.magic', 'Магия', w.magicBonus)] : []),
+          ...(d20Penalty ? [part('part.exhaustion', 'Истощение', d20Penalty)] : []),
         ],
         ['attack.all', `attack.${item.id}`],
       );
@@ -52,6 +55,8 @@ export function weaponAttacks(
         ability,
         toHit,
         damage: `${w.damage}${signed(dmgBonus)}`,
+        damageDie: w.damage,
+        damageParts: [abilityPart(ability, mod), ...(w.magicBonus ? [part('part.magic', 'Магия', w.magicBonus)] : [])],
         versatileDamage: w.versatileDamage ? `${w.versatileDamage}${signed(dmgBonus)}` : undefined,
         damageType: w.damageType,
         mastery: w.mastery,

@@ -17,7 +17,7 @@ describe('эффекты состояний', () => {
   it('Схваченный: скорость 0, в разбивке видно почему', () => {
     const s = deriveSheet(withConds('2024', ['grappled']));
     expect(s.speed.walk!.value).toBe(0);
-    expect(s.speed.walk!.parts.at(-1)).toEqual({ label: 'Схваченный', value: -30 });
+    expect(s.speed.walk!.parts.at(-1)).toMatchObject({ label: 'Схваченный', value: -30, key: 'condition.grappled' });
   });
 
   it('Ошеломлённый: скорость 0 только в 2014, автопровал Сил/Лов в обеих', () => {

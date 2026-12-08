@@ -1,13 +1,13 @@
 import { ABILITIES, SKILLS, type Ability, type Character, type Skill } from '../model/schema';
 import { armorClass, type ArmorClassResult } from './armor';
 import { unarmedStrike, weaponAttacks, type UnarmedStrike, type WeaponAttack } from './attacks';
-import { ABILITY_ABBR, abilityModifier, proficiencyBonus, ruleEdition, totalLevel } from './core';
+import { abilityModifier, abilityPart, proficiencyBonus, ruleEdition, totalLevel } from './core';
 import { conditionEffects, CONDITION_LABEL, type ConditionEffects } from './conditions';
 import { encumbrance, type Encumbrance } from './encumbrance';
 import { exhaustionEffects, type ExhaustionEffects } from './exhaustion';
 import { evaluateFormula, FormulaError, type FormulaScope } from './formula';
 import { hitDice, maxHp } from './hp';
-import { compute, type Computed, type Part } from './modifiers';
+import { compute, part, type Computed, type Part } from './modifiers';
 import { spellSlots, type SpellSlots } from './spellcasting';
 
 export const SKILL_ABILITY: Record<Skill, Ability> = {
@@ -71,6 +71,8 @@ export interface DerivedSheet {
 
 const profBonus = (level: 0 | 0.5 | 1 | 2, pb: number): number => Math.floor(level * pb);
 const PROF_LABEL = { 0: '', 0.5: 'Половина БМ', 1: 'Мастерство', 2: 'Компетентность' } as const;
+const PROF_KEY = { 0: '', 0.5: 'part.halfProf', 1: 'part.proficiency', 2: 'part.expertise' } as const;
+const profPart = (p: 0.5 | 1 | 2, value: number): Part => part(PROF_KEY[p], PROF_LABEL[p], value);
 
 export function deriveSheet(c: Character): DerivedSheet {
   const level = totalLevel(c);
@@ -81,20 +83,20 @@ export function deriveSheet(c: Character): DerivedSheet {
   // Характеристики
   const abilities = {} as DerivedSheet['abilities'];
   for (const a of ABILITIES) {
-    const r = compute(c, [{ label: 'База', value: c.abilities[a].base }], [`ability.${a}`]);
+    const r = compute(c, [part('part.baseScore', 'База', c.abilities[a].base)], [`ability.${a}`]);
     const value = Math.min(30, Math.max(1, r.value));
     abilities[a] = { ...r, value, modifier: abilityModifier(value) };
   }
   const mods = Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].modifier])) as Record<Ability, number>;
   const scores = Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].value])) as Record<Ability, number>;
-  const exPart: Part[] = ex.d20Penalty ? [{ label: 'Истощение', value: ex.d20Penalty }] : [];
+  const exPart: Part[] = ex.d20Penalty ? [part('part.exhaustion', 'Истощение', ex.d20Penalty)] : [];
 
   // Спасброски
   const saves = {} as DerivedSheet['saves'];
   for (const a of ABILITIES) {
     const proficient = c.proficiencies.saves.includes(a);
-    const parts: Part[] = [{ label: ABILITY_ABBR[a], value: mods[a] }];
-    if (proficient) parts.push({ label: 'Мастерство', value: pb });
+    const parts: Part[] = [abilityPart(a, mods[a])];
+    if (proficient) parts.push(profPart(1, pb));
     saves[a] = {
       ...compute(c, [...parts, ...exPart], [`save.${a}`, 'save.all']),
       proficient,
@@ -106,8 +108,8 @@ export function deriveSheet(c: Character): DerivedSheet {
   // Проверки характеристик
   const checks = {} as DerivedSheet['checks'];
   for (const a of ABILITIES) {
-    const parts: Part[] = [{ label: ABILITY_ABBR[a], value: mods[a] }];
-    if (c.proficiencies.jackOfAllTrades) parts.push({ label: PROF_LABEL[0.5], value: profBonus(0.5, pb) });
+    const parts: Part[] = [abilityPart(a, mods[a])];
+    if (c.proficiencies.jackOfAllTrades) parts.push(profPart(0.5, profBonus(0.5, pb)));
     checks[a] = { ...compute(c, [...parts, ...exPart], [`check.${a}`, 'check.all']), disadvantage: ex.checkDisadvantage || cond.checkDisadvantage };
   }
 
@@ -117,8 +119,8 @@ export function deriveSheet(c: Character): DerivedSheet {
     const ability = SKILL_ABILITY[s];
     let prof = c.proficiencies.skills[s] ?? 0;
     if (prof === 0 && c.proficiencies.jackOfAllTrades) prof = 0.5;
-    const parts: Part[] = [{ label: ABILITY_ABBR[ability], value: mods[ability] }];
-    if (prof > 0) parts.push({ label: PROF_LABEL[prof], value: profBonus(prof, pb) });
+    const parts: Part[] = [abilityPart(ability, mods[ability])];
+    if (prof > 0) parts.push(profPart(prof as 0.5 | 1 | 2, profBonus(prof, pb)));
     skills[s] = {
       ...compute(c, [...parts, ...exPart], [`skill.${s}`, 'check.all', `check.${ability}`]),
       ability,
@@ -130,14 +132,14 @@ export function deriveSheet(c: Character): DerivedSheet {
   // Пассивные проверки: 10 + навык (штраф истощения 2024 входит в навык).
   // Помеха 2014 даёт −5 к пассивной проверке.
   const passive = (s: Skill): Computed => {
-    const parts: Part[] = [{ label: 'Базовое', value: 10 }, { label: 'Навык', value: skills[s].value }];
-    if (skills[s].disadvantage) parts.push({ label: 'Помеха', value: -5 });
+    const parts: Part[] = [part('part.base', 'Базовое', 10), part(`skill.${s}`, 'Навык', skills[s].value)];
+    if (skills[s].disadvantage) parts.push(part('part.disadvantage', 'Помеха', -5));
     return compute(c, parts, [`passive.${s}`]);
   };
 
   // Инициатива — проверка Ловкости (Мастер на все руки применяется).
-  const initParts: Part[] = [{ label: ABILITY_ABBR.dex, value: mods.dex }];
-  if (c.proficiencies.jackOfAllTrades) initParts.push({ label: PROF_LABEL[0.5], value: profBonus(0.5, pb) });
+  const initParts: Part[] = [abilityPart('dex', mods.dex)];
+  if (c.proficiencies.jackOfAllTrades) initParts.push(profPart(0.5, profBonus(0.5, pb)));
   const initiative = compute(c, [...initParts, ...exPart], ['initiative', 'check.all', 'check.dex']);
 
   const ac = armorClass(c, mods, scores);
@@ -147,16 +149,16 @@ export function deriveSheet(c: Character): DerivedSheet {
   const speedFor = (kind: keyof DerivedSheet['speed']): Computed | null => {
     const base = c.movement[kind];
     if (base === undefined) return null;
-    const parts: Part[] = [{ label: 'Базовая', value: base }];
-    if (ac.strTooLow) parts.push({ label: 'Тяжёлый доспех', value: -10 });
-    if (enc.speedPenalty) parts.push({ label: 'Загруженность', value: -enc.speedPenalty });
-    if (ex.speedPenalty) parts.push({ label: 'Истощение', value: -ex.speedPenalty });
+    const parts: Part[] = [part('part.baseSpeed', 'Базовая', base)];
+    if (ac.strTooLow) parts.push(part('part.heavyArmor', 'Тяжёлый доспех', -10));
+    if (enc.speedPenalty) parts.push(part('part.encumbrance', 'Загруженность', -enc.speedPenalty));
+    if (ex.speedPenalty) parts.push(part('part.exhaustion', 'Истощение', -ex.speedPenalty));
     const r = compute(c, parts, [`speed.${kind}`, 'speed.all']);
     const value = Math.max(0, Math.floor((r.value * ex.speedMultiplier) / 5) * 5);
-    const withEx = value === r.value ? r : { ...r, value, parts: [...r.parts, { label: 'Истощение', value: value - r.value }] };
+    const withEx = value === r.value ? r : { ...r, value, parts: [...r.parts, part('part.exhaustion', 'Истощение', value - r.value)] };
     // Состояние со скоростью 0 перекрывает всё, кроме ручной замены значения.
     if (cond.speedZero && !withEx.overridden && withEx.value > 0) {
-      return { ...withEx, value: 0, parts: [...withEx.parts, { label: CONDITION_LABEL[cond.speedZero], value: -withEx.value }] };
+      return { ...withEx, value: 0, parts: [...withEx.parts, part(`condition.${cond.speedZero}`, CONDITION_LABEL[cond.speedZero], -withEx.value)] };
     }
     return withEx;
   };
@@ -166,11 +168,11 @@ export function deriveSheet(c: Character): DerivedSheet {
     .filter((cl) => cl.spellcasting && cl.spellcasting.progression !== 'none')
     .map((cl) => {
       const a = cl.spellcasting!.ability;
-      const base: Part[] = [{ label: 'Мастерство', value: pb }, { label: ABILITY_ABBR[a], value: mods[a] }];
+      const base: Part[] = [profPart(1, pb), abilityPart(a, mods[a])];
       return {
         classId: cl.id,
         ability: a,
-        saveDC: compute(c, [{ label: 'Базовое', value: 8 }, ...base], ['spell.dc', `spell.dc.${cl.id}`]),
+        saveDC: compute(c, [part('part.base', 'Базовое', 8), ...base], ['spell.dc', `spell.dc.${cl.id}`]),
         attack: compute(c, [...base, ...exPart], ['spell.attack', `spell.attack.${cl.id}`]),
       };
     });
