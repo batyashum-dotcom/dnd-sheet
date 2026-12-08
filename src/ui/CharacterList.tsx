@@ -1,3 +1,4 @@
+import { Portrait } from './Portrait';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Edition, Localized } from '../model/schema';
@@ -107,7 +108,7 @@ export function CharacterList() {
         {list.map((c) => (
           <li key={c.id} className="frame card">
             <a href={sheetHref(c.id)} className="card-main" aria-label={`${c.name || t('list.unnamed')}: ${classes(c)}`}>
-              <span className="avatar" aria-hidden>{(c.name || '?').slice(0, 1).toUpperCase()}</span>
+              <Portrait name={c.name} src={c.portrait} classKey={c.classKey} size={48} />
               <span>
                 <strong>{c.name || t('list.unnamed')}</strong>
                 <span className="muted small">{classes(c)}</span>

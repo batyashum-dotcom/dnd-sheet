@@ -102,6 +102,17 @@ describe('экспорт и импорт', () => {
     expect(await other.snapshots(c.id)).toHaveLength(1);
   });
 
+  it('портрет входит в экспорт и в карточку списка', async () => {
+    const c = make('Леголас');
+    c.info.portrait = 'data:image/webp;base64,UklGRg==';
+    await repo.save(c);
+    const file = await exportCharacters(repo, [c.id]);
+    const other = new CharacterRepo(new SheetDb(`test-${++n}`));
+    await applyImport(other, parseImport(JSON.stringify(file)), () => 'copy');
+    expect((await other.get(c.id))?.info.portrait).toBe(c.info.portrait);
+    expect((await other.list())[0]?.portrait).toBe(c.info.portrait);
+  });
+
   it('принимает одиночного персонажа без обёртки', () => {
     const c = make('Гэндальф');
     expect(parseImport(JSON.stringify(c)).characters[0]?.id).toBe(c.id);

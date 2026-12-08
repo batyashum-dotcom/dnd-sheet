@@ -191,6 +191,8 @@ export const Character = z.object({
     size: Size.default('medium'),
     species: Entry.optional(),
     background: Entry.optional(),
+    /** Портрет: квадрат, data URL (JPEG/WebP), не больше ~200 КБ (§4.2). Входит в экспорт. */
+    portrait: z.string().regex(/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/).max(300_000).optional(),
   }),
   appearance: z
     .object({

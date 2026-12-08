@@ -348,7 +348,9 @@
     "concOff": "Concentration ended",
     "concLost": "{{name}} — concentration lost",
     "damageConc": "Damage {{n}} · Concentration: CON save DC {{dc}}",
-    "shortRestDice": "Short rest · Hit Dice spent: {{n}}"
+    "shortRestDice": "Short rest · Hit Dice spent: {{n}}",
+    "portrait": "Portrait updated",
+    "portraitRemoved": "Portrait removed"
   },
   "snapshots": {
     "title": "Snapshots",
@@ -504,5 +506,17 @@
     "longHint2024": "2024: all Hit Dice are recovered, exhaustion −1.",
     "longHint2014": "2014: half your Hit Dice are recovered (minimum 1), exhaustion −1.",
     "apply": "Rest"
+  },
+  "portrait": {
+    "title": "Portrait",
+    "choose": "Choose image…",
+    "another": "Another image",
+    "save": "Save",
+    "remove": "Remove portrait",
+    "zoom": "Zoom",
+    "dragHint": "Drag the image to choose what is in frame.",
+    "hint": "The image is cropped to a square and compressed to 200 KB. It stays on this device and is included in the character export.",
+    "notImage": "That is not an image.",
+    "cantRead": "Could not read the image. Try JPEG or PNG."
   }
 }

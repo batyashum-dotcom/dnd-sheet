@@ -18,6 +18,9 @@ export interface CharacterSummary {
   classes: { name: Character['classes'][number]['entry']['name']; level: number; edition: Character['baseEdition'] }[];
   updatedAt: string;
   deletedAt?: string;
+  portrait?: string;
+  /** Ключ SRD первого класса — для значка, если портрета нет. */
+  classKey?: string;
 }
 
 const summarize = (c: Character): CharacterSummary => ({
@@ -27,6 +30,8 @@ const summarize = (c: Character): CharacterSummary => ({
   classes: c.classes.map((cl) => ({ name: cl.entry.name, level: cl.level, edition: cl.entry.edition })),
   updatedAt: c.updatedAt,
   deletedAt: c.deletedAt,
+  portrait: c.info.portrait,
+  classKey: c.classes[0]?.entry.ref?.id,
 });
 
 /**

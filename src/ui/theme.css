@@ -214,3 +214,17 @@ button:hover { border-color: var(--accent); }
 /* ——— Навыки по характеристикам ——— */
 .skill-group h3 { margin: 10px 0 2px; font-size: .95rem; color: var(--ink-soft); }
 .skill-group h4 { margin: 10px 0 4px; font-family: var(--serif); color: var(--accent); }
+
+/* ——— Портрет ——— */
+.head-main { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.portrait { flex: none; display: inline-block; border-radius: 50%; overflow: hidden; border: 2px solid var(--gold); padding: 0; min-height: 0; background: var(--paper-deep); }
+button.portrait { cursor: pointer; }
+button.portrait:hover, button.portrait:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 45%, transparent); }
+.portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.portrait-initials { position: relative; display: grid; place-items: center; width: 100%; height: 100%; color: #f4e9d4; font-family: var(--serif); font-weight: 700; letter-spacing: .02em; }
+.portrait-glyph { position: absolute; right: 12%; bottom: 8%; opacity: .75; line-height: 1; font-weight: 400; }
+.crop { display: grid; gap: 8px; justify-items: start; }
+.crop-view { width: min(280px, 100%); aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--gold); touch-action: none; cursor: grab; background: var(--paper-deep); }
+.crop-view:active { cursor: grabbing; }
+.crop input[type='range'] { width: min(280px, 100%); accent-color: var(--accent); }
+.portrait-current { align-items: center; }

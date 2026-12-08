@@ -9,6 +9,7 @@ import { LevelUpWizard } from './LevelUpWizard';
 import { SnapshotsPanel } from './SnapshotsPanel';
 import { UndoToast } from './UndoToast';
 import { ConditionsPanel } from './ConditionsPanel';
+import { Portrait, PortraitEditor } from './Portrait';
 import { RestWizard } from './RestWizard';
 import { SheetLists } from './SheetLists';
 import { useSheet } from './store';
@@ -61,6 +62,7 @@ export function Sheet({ character: c }: { character: Character }) {
   const { damage, heal, setExhaustion, update, mutate, saveState, exportFile, error, undo, redo, history } = useSheet();
   const [showSnapshots, setShowSnapshots] = useState(false);
   const [showLevelUp, setShowLevelUp] = useState(false);
+  const [showPortrait, setShowPortrait] = useState(false);
   const [rest, setRest] = useState<'short' | 'long' | null>(null);
 
   // Ctrl/Cmd+Z — отмена, Ctrl/Cmd+Shift+Z и Ctrl+Y — повтор.
@@ -107,6 +109,9 @@ export function Sheet({ character: c }: { character: Character }) {
         </button>
       </nav>
       <header className="frame head">
+        <div className="head-main">
+        <Portrait name={c.info.name} src={c.info.portrait} classKey={c.classes[0]?.entry.ref?.id} size={72}
+          onClick={() => setShowPortrait(true)} label={t('portrait.title')} />
         <div>
           <input
             className="name-input"
@@ -126,12 +131,18 @@ export function Sheet({ character: c }: { character: Character }) {
             <button className="levelup-btn" onClick={() => setShowLevelUp(true)} disabled={showLevelUp}>+1 {t('sheet.level').toLowerCase()}</button>
           </div>
         </div>
+        </div>
         <button className="lang" onClick={() => void i18n.changeLanguage(lang === 'ru' ? 'en' : 'ru')}>
           {t('sheet.language')}
         </button>
       </header>
 
       {error && <p className="frame note error" role="alert">{error}</p>}
+      {showPortrait && (
+        <PortraitEditor current={c.info.portrait} name={c.info.name} onClose={() => setShowPortrait(false)}
+          onSave={(url) => mutate((d) => { if (url) d.info.portrait = url; else delete d.info.portrait; },
+            { key: url ? 'toast.portrait' : 'toast.portraitRemoved' })} />
+      )}
       {showLevelUp && <LevelUpWizard character={c} onClose={() => setShowLevelUp(false)} />}
       {showSnapshots && <SnapshotsPanel onClose={() => setShowSnapshots(false)} />}
       <UndoToast />
