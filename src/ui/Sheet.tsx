@@ -3,7 +3,7 @@ import { XpLine } from './XpLine';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ABILITIES, type Localized } from '../model/schema';
-import { deriveSheet, skillsByAbility, type Computed } from '../rules';
+import { deriveSheet, localizeDamageType, skillsByAbility, type Computed } from '../rules';
 import type { Character } from '../model/schema';
 import { downloadJson } from './download';
 import { Editor } from './edit/Editor';
@@ -228,7 +228,7 @@ export function Sheet({ character: c }: { character: Character }) {
           <ul className="list">
             {s.attacks.map((a) => (
               <li key={a.itemId}>
-                {loc(a.name)} <Stat c={a.toHit} sign /> <span className="dmg">{a.damage} {a.damageType}</span>
+                {loc(a.name)} <Stat c={a.toHit} sign /> <span className="dmg">{a.damage} {localizeDamageType(a.damageType, lang)}</span>
               </li>
             ))}
           </ul>

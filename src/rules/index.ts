@@ -8,6 +8,7 @@ export * from './encumbrance';
 export * from './hp';
 export * from './armor';
 export * from './attacks';
+export * from './damageTypes';
 export * from './rest';
 export * from './derive';
 export * from './levelup';
