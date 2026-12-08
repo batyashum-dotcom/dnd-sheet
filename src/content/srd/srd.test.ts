@@ -46,6 +46,14 @@ describe.each([['2014', srd14], ['2024', srd24]] as const)('справочник
     for (const f of srd.features) expect(Feature.safeParse(featureFromSrd(srd, f)).success, f.id).toBe(true);
   });
 
+  it('описания всех состояний', async () => {
+    const { CONDITIONS } = await import('../../model/schema');
+    for (const id of CONDITIONS) expect(srd.conditions[id]?.text.en, id).toBeTruthy();
+    expect(srd.conditions.poisoned!.name.ru).toBe('Отравленный');
+    if (ed === '2014') expect(srd.conditions.poisoned!.text.ru).toMatch(/помех/);
+    else expect(srd.conditions.poisoned!.text.ru).toBeUndefined();
+  });
+
   it('нет заглушек и ASI среди умений', () => {
     expect(srd.features.some((f) => / feature$/i.test(f.name.en!) || /^Ability Score Improvement/.test(f.name.en!))).toBe(false);
   });

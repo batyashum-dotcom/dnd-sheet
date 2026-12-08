@@ -31,6 +31,7 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
   const [subclass, setSubclass] = useState('');
   const [subPick, setSubclassId] = useState<string | null>(null); // null — первый из SRD
   const [addProfs, setAddProfs] = useState(true);
+  const [skipped, setSkipped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const classEdition: Edition = mode.kind === 'existing'
@@ -60,12 +61,18 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
     asi,
     subclass,
     ...(subclassId ? { subclassId } : {}),
+    skipFeatures: skipped,
     addProficiencies: addProfs,
   };
   const p = useMemo(() => previewLevelUp(c, choice, srd), [c, srd, JSON.stringify(choice)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rollInvalid = hpMode === 'roll' && !p.isFirstClass && !(Number.isInteger(rollValue) && rollValue >= 1 && rollValue <= p.hp.dieMax);
   const customInvalid = mode.kind === 'new' && key === 'custom' && !customName.trim();
+  const profList = p.gains ? [
+    ...(p.saves ?? []).map((a) => `${t('target.save')}: ${t(`ability.${a}`)}`),
+    ...p.gains.armor.map((a) => t(`armor.${a}`)),
+    ...p.gains.weapons.map((w) => (typeof w === 'string' ? t(`weaponCat.${w}`) : loc(w))),
+  ] : [];
   const slotsText = (s: number[]) => s.map((n, i) => `${i + 1}:${n}`).join(' · ') || '—';
 
   return (
@@ -166,7 +173,15 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
           <>
             <h3>{t('levelUp.newFeatures')}</h3>
             <ul className="list features-gain">
-              {p.features.map((f) => <li key={f.id}>✦ {loc(f.name)} {f.sub && <em className="muted small">({t('levelUp.fromSubclass')})</em>}</li>)}
+              {p.features.map((f) => (
+                <li key={f.id}>
+                  <label className="check">
+                    <input type="checkbox" checked={!skipped.includes(f.id)}
+                      onChange={(e) => setSkipped((x) => (e.target.checked ? x.filter((id) => id !== f.id) : [...x, f.id]))} />
+                    <span>{loc(f.name)} {f.sub && <em className="muted small">({t('levelUp.fromSubclass')})</em>}</span>
+                  </label>
+                </li>
+              ))}
             </ul>
           </>
         )}
@@ -223,16 +238,12 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
       {p.gains && (
         <fieldset>
           <legend>{t(p.isFirstClass ? 'levelUp.startProfs' : 'levelUp.multiclassProfs')}</legend>
-          <label className="check">
-            <input type="checkbox" checked={addProfs} onChange={(e) => setAddProfs(e.target.checked)} />
-            <span>
-              {[
-                ...(p.saves ?? []).map((a) => `${t('target.save')}: ${t(`ability.${a}`)}`),
-                ...p.gains.armor.map((a) => t(`armor.${a}`)),
-                ...p.gains.weapons.map((w) => (typeof w === 'string' ? t(`weaponCat.${w}`) : loc(w))),
-              ].join(', ') || t('levelUp.noProfs')}
-            </span>
-          </label>
+          {profList.length > 0 ? (
+            <label className="check">
+              <input type="checkbox" checked={addProfs} onChange={(e) => setAddProfs(e.target.checked)} />
+              <span>{profList.join(', ')}</span>
+            </label>
+          ) : <p className="muted small">{t('levelUp.noProfs')}</p>}
           {(p.gains.skills || p.gains.tools) && (
             <p className="muted small">
               {t('levelUp.remindChoose')}{' '}

@@ -210,6 +210,12 @@ describe('умения из справочника SRD', async () => {
     expect(c.features.some((f) => f.origin === 'subclass')).toBe(true);
   });
 
+  it('снятые галочкой умения не добавляются', () => {
+    const c = upS(fresh(), { target: fighter, skipFeatures: ['fighter-second-wind'] });
+    expect(featNames(c)).not.toContain('Second Wind');
+    expect(featNames(c)).toContain('Fighting Style');
+  });
+
   it('без справочника и для класса другой редакции — ничего не добавляется', () => {
     expect(up(fresh(), { target: fighter }).features).toEqual([]);
     const c = upS(fresh('2014'), { target: { kind: 'catalog', edition: '2014', key: 'fighter' } });

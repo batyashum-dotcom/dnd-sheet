@@ -1,4 +1,6 @@
-import type { Character } from '../model/schema';
+import type { Character, Localized } from '../model/schema';
+import { deriveSheet } from './derive';
+import { exhaustionLevel } from './exhaustion';
 import { ruleEdition } from './core';
 import { hitDice } from './hp';
 
@@ -51,5 +53,71 @@ export function longRest(c: Character, maxHp: number): Character {
     slotsUsed: {},
     pactSlotsUsed: 0,
     resources: c.resources.map((r) => (r.recharge === 'manual' ? r : { ...r, used: 0 })),
+  };
+}
+
+// ——— Мастер отдыха (§4.5) ———
+
+/**
+ * Лечение от потраченных Костей хитов: за каждую кость — бросок + мод. Телосложения,
+ * но не меньше 0 (отрицательный модификатор не отнимает хиты).
+ */
+export function hitDiceHealing(rolls: number[], conMod: number): number {
+  return rolls.reduce((sum, r) => sum + Math.max(0, r + conMod), 0);
+}
+
+/** Броски кости «5 3 8» или «5, 3»: числа 1…die. error — если что-то не так. */
+export function parseRolls(text: string, die: number): { rolls: number[]; error: boolean } {
+  const parts = text.split(/[\s,;+]+/).filter(Boolean);
+  const rolls = parts.map(Number);
+  return { rolls, error: rolls.some((r) => !Number.isInteger(r) || r < 1 || r > die) };
+}
+
+/** Короткий отдых с бросками Костей хитов по размерам кости: { 10: [7, 4], 6: [3] }. */
+export function shortRestWithRolls(c: Character, rolls: Record<number, number[]>): Character {
+  const s = deriveSheet(c);
+  const spent: Record<number, number> = {};
+  const used: number[] = [];
+  for (const { die, available } of hitDice(c)) {
+    const r = (rolls[die] ?? []).slice(0, available);
+    spent[die] = r.length;
+    used.push(...r);
+  }
+  return shortRest(c, spent, hitDiceHealing(used, s.abilities.con.modifier), s.hp.max.value);
+}
+
+/** Длинный отдых: максимум считаем ПОСЛЕ отдыха — снятие истощения 2014 (ур. 4) возвращает половину хитов. */
+export function longRestFull(c: Character): Character {
+  const rested = longRest(c, 0);
+  return { ...rested, hp: { ...rested.hp, current: deriveSheet(rested).hp.max.value } };
+}
+
+export interface RestSummary {
+  hp: [number, number];
+  tempLost: number;
+  hitDice: { die: number; before: number; after: number; total: number }[];
+  slotsRestored: number;
+  pactRestored: number;
+  resources: Localized[];
+  exhaustion: [number, number];
+  deathSavesReset: boolean;
+}
+
+/** Что изменится при отдыхе: сравнение персонажа до и после (для предпросмотра). */
+export function restSummary(before: Character, after: Character): RestSummary {
+  const hdAfter = new Map(hitDice(after).map((h) => [h.die, h.available]));
+  const sumUsed = (x: Record<string, number>) => Object.values(x).reduce((a, b) => a + b, 0);
+  const ds = before.hp.deathSaves;
+  return {
+    hp: [before.hp.current, after.hp.current],
+    tempLost: before.hp.temp - after.hp.temp,
+    hitDice: hitDice(before).map((h) => ({ die: h.die, before: h.available, after: hdAfter.get(h.die) ?? h.available, total: h.total })),
+    slotsRestored: sumUsed(before.slotsUsed) - sumUsed(after.slotsUsed),
+    pactRestored: before.pactSlotsUsed - after.pactSlotsUsed,
+    resources: before.resources
+      .filter((r) => r.used > (after.resources.find((x) => x.id === r.id)?.used ?? r.used))
+      .map((r) => r.name),
+    exhaustion: [exhaustionLevel(before), exhaustionLevel(after)],
+    deathSavesReset: (ds.successes > 0 || ds.failures > 0) && after.hp.deathSaves.successes === 0 && after.hp.deathSaves.failures === 0,
   };
 }

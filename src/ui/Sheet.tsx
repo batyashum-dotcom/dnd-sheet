@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ABILITIES, SKILLS, type Localized } from '../model/schema';
-import { deriveSheet, type Computed } from '../rules';
+import { ABILITIES, type Localized } from '../model/schema';
+import { deriveSheet, skillsByAbility, type Computed } from '../rules';
 import type { Character } from '../model/schema';
 import { downloadJson } from './download';
 import { Editor } from './edit/Editor';
 import { LevelUpWizard } from './LevelUpWizard';
 import { SnapshotsPanel } from './SnapshotsPanel';
 import { UndoToast } from './UndoToast';
+import { ConditionsPanel } from './ConditionsPanel';
+import { RestWizard } from './RestWizard';
 import { SheetLists } from './SheetLists';
 import { useSheet } from './store';
 
@@ -56,9 +58,10 @@ export function Sheet({ character: c }: { character: Character }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'ru' | 'en';
   const loc = (l: Localized | undefined) => l?.[lang] ?? l?.en ?? l?.ru ?? '';
-  const { damage, heal, setExhaustion, shortRest, longRest, update, mutate, saveState, exportFile, error, undo, redo, history } = useSheet();
+  const { damage, heal, setExhaustion, update, mutate, saveState, exportFile, error, undo, redo, history } = useSheet();
   const [showSnapshots, setShowSnapshots] = useState(false);
   const [showLevelUp, setShowLevelUp] = useState(false);
+  const [rest, setRest] = useState<'short' | 'long' | null>(null);
 
   // Ctrl/Cmd+Z — отмена, Ctrl/Cmd+Shift+Z и Ctrl+Y — повтор.
   // В полях ввода оставляем родную отмену браузера (по буквам).
@@ -165,6 +168,8 @@ export function Sheet({ character: c }: { character: Character }) {
         </div>
       </section>
 
+      <ConditionsPanel c={c} s={s} />
+
       <section className="frame abilities">
         {ABILITIES.map((a) => (
           <div key={a} className="box ability">
@@ -183,20 +188,26 @@ export function Sheet({ character: c }: { character: Character }) {
               <li key={a}>
                 <span className={s.saves[a].proficient ? 'dot on' : 'dot'} /> {t(`ability.${a}`)}
                 {s.saves[a].disadvantage && <em className="dis">↓</em>}
+                {s.saves[a].autoFail && <em className="dis" title={t('cond.autoFail')}>✗ {t('cond.autoFail')}</em>}
                 <Stat c={s.saves[a]} sign />
               </li>
             ))}
           </ul>
           <h2>{t('sheet.skills')}</h2>
-          <ul className="list">
-            {SKILLS.map((k) => (
-              <li key={k}>
-                <span className={`dot p${s.skills[k].proficiency * 2}`} /> {t(`skill.${k}`)}
-                {s.skills[k].disadvantage && <em className="dis">↓</em>}
-                <Stat c={s.skills[k]} sign />
-              </li>
-            ))}
-          </ul>
+          {skillsByAbility().map((g) => (
+            <div key={g.ability} className="skill-group">
+              <h3>{t(`ability.${g.ability}`)} <span className="muted small">{signed(s.abilities[g.ability].modifier)}</span></h3>
+              <ul className="list">
+                {[...g.skills].sort((x, y) => t(`skill.${x}`).localeCompare(t(`skill.${y}`))).map((k) => (
+                  <li key={k}>
+                    <span className={`dot p${s.skills[k].proficiency * 2}`} /> {t(`skill.${k}`)}
+                    {s.skills[k].disadvantage && <em className="dis">↓</em>}
+                    <Stat c={s.skills[k]} sign />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
           <p className="passive">{t('sheet.passivePerception')}: <Stat c={s.passive.perception} /></p>
         </section>
 
@@ -257,9 +268,10 @@ export function Sheet({ character: c }: { character: Character }) {
 
           <p>{t('sheet.carried')}: {s.encumbrance.carried} / {s.encumbrance.capacity} lb</p>
           <div className="row">
-            <button onClick={shortRest}>{t('sheet.shortRest')}</button>
-            <button onClick={longRest}>{t('sheet.longRest')}</button>
+            <button onClick={() => setRest('short')}>{t('sheet.shortRest')}…</button>
+            <button onClick={() => setRest('long')}>{t('sheet.longRest')}…</button>
           </div>
+          {rest && <RestWizard key={rest} kind={rest} character={c} onClose={() => setRest(null)} />}
         </section>
       </div>
       <SheetLists c={c} />

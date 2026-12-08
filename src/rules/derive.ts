@@ -2,6 +2,7 @@ import { ABILITIES, SKILLS, type Ability, type Character, type Skill } from '../
 import { armorClass, type ArmorClassResult } from './armor';
 import { unarmedStrike, weaponAttacks, type UnarmedStrike, type WeaponAttack } from './attacks';
 import { ABILITY_ABBR, abilityModifier, proficiencyBonus, ruleEdition, totalLevel } from './core';
+import { conditionEffects, CONDITION_LABEL, type ConditionEffects } from './conditions';
 import { encumbrance, type Encumbrance } from './encumbrance';
 import { exhaustionEffects, type ExhaustionEffects } from './exhaustion';
 import { evaluateFormula, FormulaError, type FormulaScope } from './formula';
@@ -15,6 +16,12 @@ export const SKILL_ABILITY: Record<Skill, Ability> = {
   nature: 'int', perception: 'wis', performance: 'cha', persuasion: 'cha', religion: 'int',
   sleightOfHand: 'dex', stealth: 'dex', survival: 'wis',
 };
+
+/** Навыки, сгруппированные по характеристикам (в порядке ABILITIES); пустые группы (Тел) пропущены. */
+export function skillsByAbility(): { ability: Ability; skills: Skill[] }[] {
+  return ABILITIES.map((ability) => ({ ability, skills: SKILLS.filter((k) => SKILL_ABILITY[k] === ability) }))
+    .filter((g) => g.skills.length > 0);
+}
 
 export interface SkillResult extends Computed {
   ability: Ability;
@@ -40,7 +47,7 @@ export interface DerivedSheet {
   totalLevel: number;
   proficiencyBonus: number;
   abilities: Record<Ability, Computed & { modifier: number }>;
-  saves: Record<Ability, Computed & { proficient: boolean; disadvantage: boolean }>;
+  saves: Record<Ability, Computed & { proficient: boolean; disadvantage: boolean; autoFail: boolean }>;
   /** Проверки характеристик без навыка (Мастер на все руки применяется). */
   checks: Record<Ability, Computed & { disadvantage: boolean }>;
   skills: Record<Skill, SkillResult>;
@@ -51,6 +58,7 @@ export interface DerivedSheet {
   hp: { max: Computed; current: number; temp: number };
   hitDice: ReturnType<typeof hitDice>;
   exhaustion: ExhaustionEffects;
+  conditions: ConditionEffects;
   spellcasting: SpellcastingResult[];
   slots: SpellSlots;
   attacks: WeaponAttack[];
@@ -68,6 +76,7 @@ export function deriveSheet(c: Character): DerivedSheet {
   const level = totalLevel(c);
   const pb = proficiencyBonus(Math.max(1, level));
   const ex = exhaustionEffects(c);
+  const cond = conditionEffects(c);
 
   // Характеристики
   const abilities = {} as DerivedSheet['abilities'];
@@ -89,7 +98,8 @@ export function deriveSheet(c: Character): DerivedSheet {
     saves[a] = {
       ...compute(c, [...parts, ...exPart], [`save.${a}`, 'save.all']),
       proficient,
-      disadvantage: ex.attackSaveDisadvantage,
+      disadvantage: ex.attackSaveDisadvantage || Boolean(cond.saveDisadvantage[a]),
+      autoFail: Boolean(cond.saveAutoFail[a]),
     };
   }
 
@@ -98,7 +108,7 @@ export function deriveSheet(c: Character): DerivedSheet {
   for (const a of ABILITIES) {
     const parts: Part[] = [{ label: ABILITY_ABBR[a], value: mods[a] }];
     if (c.proficiencies.jackOfAllTrades) parts.push({ label: PROF_LABEL[0.5], value: profBonus(0.5, pb) });
-    checks[a] = { ...compute(c, [...parts, ...exPart], [`check.${a}`, 'check.all']), disadvantage: ex.checkDisadvantage };
+    checks[a] = { ...compute(c, [...parts, ...exPart], [`check.${a}`, 'check.all']), disadvantage: ex.checkDisadvantage || cond.checkDisadvantage };
   }
 
   // Навыки
@@ -113,7 +123,7 @@ export function deriveSheet(c: Character): DerivedSheet {
       ...compute(c, [...parts, ...exPart], [`skill.${s}`, 'check.all', `check.${ability}`]),
       ability,
       proficiency: prof,
-      disadvantage: ex.checkDisadvantage,
+      disadvantage: ex.checkDisadvantage || cond.checkDisadvantage,
     };
   }
 
@@ -143,7 +153,12 @@ export function deriveSheet(c: Character): DerivedSheet {
     if (ex.speedPenalty) parts.push({ label: 'Истощение', value: -ex.speedPenalty });
     const r = compute(c, parts, [`speed.${kind}`, 'speed.all']);
     const value = Math.max(0, Math.floor((r.value * ex.speedMultiplier) / 5) * 5);
-    return value === r.value ? r : { ...r, value, parts: [...r.parts, { label: 'Истощение', value: value - r.value }] };
+    const withEx = value === r.value ? r : { ...r, value, parts: [...r.parts, { label: 'Истощение', value: value - r.value }] };
+    // Состояние со скоростью 0 перекрывает всё, кроме ручной замены значения.
+    if (cond.speedZero && !withEx.overridden && withEx.value > 0) {
+      return { ...withEx, value: 0, parts: [...withEx.parts, { label: CONDITION_LABEL[cond.speedZero], value: -withEx.value }] };
+    }
+    return withEx;
   };
 
   // Заклинательство
@@ -203,6 +218,7 @@ export function deriveSheet(c: Character): DerivedSheet {
     hp: { max: hpMax, current: Math.min(c.hp.current, hpMax.value), temp: c.hp.temp },
     hitDice: hitDice(c),
     exhaustion: ex,
+    conditions: cond,
     spellcasting,
     slots: spellSlots(c),
     attacks: weaponAttacks(c, mods, pb, ex.d20Penalty),

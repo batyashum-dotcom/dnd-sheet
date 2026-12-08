@@ -194,3 +194,23 @@ button:hover { border-color: var(--accent); }
 .list.entries .prep { width: 18px; height: 18px; min-width: 0; min-height: 0; margin-top: 3px; accent-color: var(--accent); }
 .tag { font-style: normal; font-size: .7rem; border: 1px solid var(--rule); border-radius: 3px; padding: 0 3px; margin-left: 6px; color: var(--ink-soft); }
 .features-gain li { justify-content: flex-start; }
+
+/* ——— Состояния и концентрация ——— */
+.conditions .section-head select { min-height: 36px; max-width: 55%; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--accent); border-radius: 999px; padding: 0 4px 0 10px; color: var(--accent); }
+.chip.open { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.chip .link { min-height: 32px; padding: 0 4px; color: inherit; }
+.chip .x { font-size: 1.1rem; }
+.conc strong { color: var(--accent); }
+.conditions h3 { margin: 10px 0 4px; }
+
+/* ——— Мастер отдыха ——— */
+.rest { margin-top: 10px; }
+.hd-row { align-items: center; }
+.hd-row .hd { min-width: 7.5rem; font-weight: 600; }
+.hd-row input { min-height: 40px; }
+
+/* ——— Навыки по характеристикам ——— */
+.skill-group h3 { margin: 10px 0 2px; font-size: .95rem; color: var(--ink-soft); }
+.skill-group h4 { margin: 10px 0 4px; font-family: var(--serif); color: var(--accent); }

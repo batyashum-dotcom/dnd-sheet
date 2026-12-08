@@ -28,6 +28,8 @@ export interface LevelUpChoice {
   subclass?: string;
   /** Подкласс из справочника SRD (id); имеет приоритет над названием subclass. */
   subclassId?: string;
+  /** id умений SRD, которые игрок снял галочкой (§4.7.1: ничего без подтверждения). */
+  skipFeatures?: string[];
   /** Добавить владения нового класса (стартовые или мультикласса). */
   addProficiencies: boolean;
 }
@@ -228,7 +230,8 @@ export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | '
     } else if (choice.subclass?.trim() && p.subclassDue) {
       dcl.subclass = { edition: dcl.entry.edition, name: { [lang]: choice.subclass.trim() } };
     }
-    if (srd) for (const f of p.features) d.features.push(featureFromSrd(srd, f, dcl.id));
+    const skip = new Set(choice.skipFeatures ?? []);
+    if (srd) for (const f of p.features) if (!skip.has(f.id)) d.features.push(featureFromSrd(srd, f, dcl.id));
 
     if (p.asi && choice.asi) {
       const label = `${lang === 'ru' ? 'Увеличение характеристик' : 'Ability Score Improvement'} (${levelTag})`;

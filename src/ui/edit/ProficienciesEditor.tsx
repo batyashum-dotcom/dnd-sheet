@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { ABILITIES, SKILLS, type ProficiencyLevel } from '../../model/schema';
-import { deriveSheet } from '../../rules';
+import { ABILITIES, type ProficiencyLevel } from '../../model/schema';
+import { deriveSheet, skillsByAbility } from '../../rules';
 import { CheckField, ItemRow, ListField, Section, SelectField, TextField } from '../fields';
 import { useEditor } from './context';
 
@@ -30,23 +30,28 @@ export function ProficienciesEditor() {
       </div>
 
       <h3>{t('sheet.skills')}</h3>
-      <div className="grid skills-edit">
-        {SKILLS.map((k) => (
-          <div key={k} className="skill-edit">
-            <SelectField
-              label={`${t(`skill.${k}`)} (${t(`abbr.${s.skills[k].ability}`)})`}
-              value={String(p.skills[k] ?? 0) as (typeof LEVELS)[number]}
-              options={LEVELS.map((l) => ({ value: l, label: t(`prof.${l}`) }))}
-              onChange={(v) => mutate((d) => {
-                const lvl = Number(v) as ProficiencyLevel;
-                if (lvl === 0) delete d.proficiencies.skills[k];
-                else d.proficiencies.skills[k] = lvl;
-              })}
-            />
-            <span className="total">{signed(s.skills[k].value)}</span>
+      {skillsByAbility().map((g) => (
+        <div key={g.ability} className="skill-group">
+          <h4>{t(`ability.${g.ability}`)}</h4>
+          <div className="grid skills-edit">
+            {[...g.skills].sort((x, y) => t(`skill.${x}`).localeCompare(t(`skill.${y}`))).map((k) => (
+              <div key={k} className="skill-edit">
+                <SelectField
+                  label={t(`skill.${k}`)}
+                  value={String(p.skills[k] ?? 0) as (typeof LEVELS)[number]}
+                  options={LEVELS.map((l) => ({ value: l, label: t(`prof.${l}`) }))}
+                  onChange={(v) => mutate((d) => {
+                    const lvl = Number(v) as ProficiencyLevel;
+                    if (lvl === 0) delete d.proficiencies.skills[k];
+                    else d.proficiencies.skills[k] = lvl;
+                  })}
+                />
+                <span className="total">{signed(s.skills[k].value)}</span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
       <CheckField label={t('edit.jackOfAllTrades')} checked={p.jackOfAllTrades}
         onChange={(v) => mutate((d) => { d.proficiencies.jackOfAllTrades = v; })} />
 

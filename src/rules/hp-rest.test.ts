@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyDamage, applyHealing, applyTempHp, hitDice, maxHp } from './hp';
-import { longRest, shortRest } from './rest';
+import { deriveSheet } from './derive';
+import { hitDiceHealing, longRest, longRestFull, parseRolls, restSummary, shortRest, shortRestWithRolls } from './rest';
 import { char, cls } from './testkit';
 
 describe('максимум хитов', () => {
@@ -110,5 +111,59 @@ describe('отдых', () => {
   it('истощение 1-го уровня снимается полностью', () => {
     const r = longRest(char('2024', { ...base, conditions: [{ id: 'exhaustion', level: 1 }] }), 60);
     expect(r.conditions).toEqual([]);
+  });
+});
+
+describe('мастер отдыха', () => {
+  const tough = (patch = {}) => char('2024', {
+    classes: [cls('fighter', 4, { hitDie: 10 })],
+    abilities: { str: { base: 10 }, dex: { base: 10 }, con: { base: 14 }, int: { base: 10 }, wis: { base: 10 }, cha: { base: 10 } },
+    hp: { current: 10, temp: 3, hitDiceUsed: { '10': 1 }, deathSaves: { successes: 0, failures: 0 } },
+    ...patch,
+  });
+
+  it('разбор бросков', () => {
+    expect(parseRolls('5 3', 10)).toEqual({ rolls: [5, 3], error: false });
+    expect(parseRolls('5, 3;1', 6)).toEqual({ rolls: [5, 3, 1], error: false });
+    expect(parseRolls('7', 6).error).toBe(true);
+    expect(parseRolls('0', 6).error).toBe(true);
+    expect(parseRolls('', 6)).toEqual({ rolls: [], error: false });
+  });
+
+  it('лечение: бросок + Тел за кость, не меньше 0 за кость', () => {
+    expect(hitDiceHealing([5, 3], 2)).toBe(12);
+    expect(hitDiceHealing([1, 4], -2)).toBe(2);
+  });
+
+  it('короткий отдых с бросками: не больше доступных костей, хиты до максимума', () => {
+    const c = tough(); // max = 10 + 3×6 + 4×2 = 36, доступно 3 из 4 d10
+    const r = shortRestWithRolls(c, { 10: [6, 6, 6, 6] });
+    expect(r.hp.hitDiceUsed).toEqual({ '10': 4 });
+    expect(r.hp.current).toBe(34); // 10 + 3×(6+2)
+    const r2 = shortRestWithRolls(tough({ hp: { current: 30, temp: 0, hitDiceUsed: {}, deathSaves: { successes: 0, failures: 0 } } }), { 10: [10] });
+    expect(r2.hp.current).toBe(36);
+  });
+
+  it('сводка длинного отдыха', () => {
+    const c = tough({
+      slotsUsed: { '1': 2, '2': 1 }, pactSlotsUsed: 1,
+      conditions: [{ id: 'exhaustion', level: 2 }],
+      resources: [{ id: 'r', name: { ru: 'Второе дыхание' }, max: '1', used: 1, recharge: 'short' }],
+    });
+    const sum = restSummary(c, longRestFull(c));
+    expect(sum.hp).toEqual([10, 36]);
+    expect(sum.tempLost).toBe(3);
+    expect(sum.hitDice).toEqual([{ die: 10, before: 3, after: 4, total: 4 }]);
+    expect(sum.slotsRestored).toBe(3);
+    expect(sum.pactRestored).toBe(1);
+    expect(sum.resources).toEqual([{ ru: 'Второе дыхание' }]);
+    expect(sum.exhaustion).toEqual([2, 1]);
+  });
+
+  it('длинный отдых 2014 с истощением 4: хиты до максимума ПОСЛЕ снятия уровня', () => {
+    const c = char('2014', { classes: [cls('fighter', 2, { hitDie: 10, edition: '2014' })], conditions: [{ id: 'exhaustion', level: 4 }], hp: { current: 1, temp: 0, hitDiceUsed: {}, deathSaves: { successes: 0, failures: 0 } } });
+    const r = longRestFull(c);
+    expect(r.hp.current).toBe(deriveSheet(r).hp.max.value);
+    expect(deriveSheet(r).hp.max.value).toBeGreaterThan(deriveSheet(c).hp.max.value);
   });
 });

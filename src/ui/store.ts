@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { demoCharacter } from '../content/demo';
 import { createCharacter } from '../model/factory';
 import { Character as CharacterSchema, type Character, type Edition, type Snapshot } from '../model/schema';
-import { applyDamage, applyHealing, applyLevelUp, deriveSheet, longRest, shortRest, type LevelUpChoice } from '../rules';
+import { applyDamage, applyHealing, applyLevelUp, deriveSheet, longRestFull, shortRestWithRolls, type LevelUpChoice } from '../rules';
 import { CharacterRepo, type CharacterSummary } from '../storage/repo';
 import {
   applyImport, exportCharacters, exportFileName, parseImport,
@@ -74,7 +74,8 @@ interface SheetState {
   damage: (n: number) => void;
   heal: (n: number) => void;
   setExhaustion: (level: number) => void;
-  shortRest: () => void;
+  /** Короткий отдых; rolls — броски Костей хитов по размеру кости. */
+  shortRest: (rolls?: Record<number, number[]>) => void;
   longRest: () => void;
 }
 
@@ -271,7 +272,14 @@ export const useSheet = create<SheetState>((set, get) => {
       await repo.snapshot(c, lang === 'ru' ? `Перед повышением до ${total} уровня` : `Before leveling up to ${total}`, true);
       edit(() => next, { key: 'toast.levelUp', params: { level: total } });
     },
-    damage: (n) => edit((c) => ({ ...c, hp: { ...c.hp, ...applyDamage(c.hp, n) } }), { key: 'toast.damage', params: { n } }),
+    damage: (n) => {
+      const c = get().current;
+      // Урон по концентрирующемуся персонажу (даже во временные хиты) — подсказка Сл спасброска.
+      const action: ActionInfo = c?.concentration
+        ? { key: 'toast.damageConc', params: { n, dc: deriveSheet(c).concentrationDC(n) } }
+        : { key: 'toast.damage', params: { n } };
+      edit((x) => ({ ...x, hp: { ...x.hp, ...applyDamage(x.hp, n) } }), action);
+    },
     heal: (n) =>
       edit((c) => ({ ...c, hp: { ...c.hp, ...applyHealing(c.hp, n, deriveSheet(c).hp.max.value) } }), { key: 'toast.heal', params: { n } }),
     setExhaustion: (level) =>
@@ -282,13 +290,11 @@ export const useSheet = create<SheetState>((set, get) => {
           ...(level > 0 ? [{ id: 'exhaustion' as const, level: Math.min(6, level) }] : []),
         ],
       }), { key: 'toast.exhaustion', params: { level: Math.max(0, Math.min(6, level)) } }),
-    shortRest: () => edit((c) => shortRest(c), { key: 'toast.shortRest' }),
-    // Максимум считаем ПОСЛЕ отдыха: снятие уровня истощения 2014 может вернуть половину хитов.
-    longRest: () =>
-      edit((c) => {
-        const rested = longRest(c, 0);
-        return { ...rested, hp: { ...rested.hp, current: deriveSheet(rested).hp.max.value } };
-      }, { key: 'toast.longRest' }),
+    shortRest: (rolls = {}) => {
+      const n = Object.values(rolls).flat().length;
+      edit((c) => shortRestWithRolls(c, rolls), n ? { key: 'toast.shortRestDice', params: { n } } : { key: 'toast.shortRest' });
+    },
+    longRest: () => edit((c) => longRestFull(c), { key: 'toast.longRest' }),
   };
 });
 

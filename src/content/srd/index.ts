@@ -30,12 +30,14 @@ export interface RawSrd {
   subclasses: { id: string; name: string; cls: ClassKey }[];
   features: RawFeature[]; spells: RawSpell[]; items: RawItem[];
   damageTypes: Record<string, string>; schools: Record<string, string>; mastery: Record<string, string>;
+  conditions: Record<string, { name: string; text: string }>;
 }
 type RuEntry = { name?: string; text?: string; range?: string; duration?: string; time?: string; higher?: string };
 export interface RawSrdRu {
   spells: Record<string, RuEntry>; items: Record<string, RuEntry>; features: Record<string, RuEntry>;
   subclasses: Record<string, RuEntry>; damageTypes: Record<string, string>; schools: Record<string, string>;
   mastery: Record<string, string>;
+  conditions: Record<string, RuEntry>;
 }
 
 // ——— Справочник в приложении: строки — Localized ———
@@ -57,6 +59,8 @@ export interface Srd {
   damageTypes: Record<string, Localized>;
   schools: Record<string, Localized>;
   mastery: Record<string, Localized>;
+  /** Описания состояний по id (ConditionId). */
+  conditions: Record<string, { name: Localized; text: Localized }>;
   byId: { features: Map<string, SrdFeature>; spells: Map<string, SrdSpell>; items: Map<string, SrdItem> };
 }
 
@@ -88,6 +92,9 @@ export function buildSrd(raw: RawSrd, ru: RawSrdRu): Srd {
     damageTypes: dict(raw.damageTypes, ru.damageTypes),
     schools: dict(raw.schools, ru.schools),
     mastery: dict(raw.mastery, ru.mastery),
+    conditions: Object.fromEntries(Object.entries(raw.conditions).map(([id, x]) => [id, {
+      name: L(x.name, ru.conditions[id]?.name), text: L(x.text, ru.conditions[id]?.text),
+    }])),
     byId: {
       features: new Map(features.map((x) => [x.id, x])),
       spells: new Map(spells.map((x) => [x.id, x])),

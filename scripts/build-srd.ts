@@ -238,7 +238,9 @@ function ruLayer(ed: Ed, core: { features: Json[]; spells: Json[]; items: Json[]
 
   // Ручные правки поверх (наш перевод): { "2014": { spells: { id: { name, text } } }, "all": {...} }
   const manual = existsSync(MANUAL) ? JSON.parse(readFileSync(MANUAL, 'utf8')) : {};
-  const layer: Json = { spells, items, features, subclasses, damageTypes, schools, mastery: {} };
+  // Состояния: русский текст 5e-bits — по правилам 2014; для 2024 берём только название.
+  const conditions = Object.fromEntries(read('2014', 'ru', 'Conditions').map((x) => [x.index, ed === '2014' ? { name: x.name, text: text(x.desc) } : { name: x.name }]));
+  const layer: Json = { spells, items, features, subclasses, damageTypes, schools, mastery: {}, conditions };
   for (const src of [manual.all, manual[ed]]) {
     if (!src) continue;
     for (const [kind, entries] of Object.entries(src as Record<string, Record<string, Json>>)) {
@@ -257,7 +259,8 @@ mkdirSync(OUT, { recursive: true });
 const source = readFileSync(join(RAW, 'SOURCE'), 'utf8').trim();
 for (const ed of ['2014', '2024'] as const) {
   const core = { subclasses: subclasses(ed), features: features(ed), spells: spells(ed), items: items(ed) };
-  const data = { edition: ed, source, ...core, damageTypes: Object.fromEntries(read(ed, 'en', 'Damage-Types').map((d) => [d.index, d.name.toLowerCase()])), schools: Object.fromEntries(read(ed, 'en', 'Magic-Schools').map((d) => [d.index, d.name])), mastery: Object.fromEntries(read(ed, 'en', 'Weapon-Mastery-Properties').map((d) => [d.index, d.name])) };
+  const conditions = Object.fromEntries(read(ed, 'en', 'Conditions').map((x) => [x.index, { name: x.name, text: text(x.desc ?? x.description) }]));
+  const data = { edition: ed, source, ...core, conditions, damageTypes: Object.fromEntries(read(ed, 'en', 'Damage-Types').map((d) => [d.index, d.name.toLowerCase()])), schools: Object.fromEntries(read(ed, 'en', 'Magic-Schools').map((d) => [d.index, d.name])), mastery: Object.fromEntries(read(ed, 'en', 'Weapon-Mastery-Properties').map((d) => [d.index, d.name])) };
   writeFileSync(join(OUT, `${ed}.json`), JSON.stringify(data));
   const ru = ruLayer(ed, core);
   writeFileSync(join(OUT, `${ed}.ru.json`), JSON.stringify(ru));
