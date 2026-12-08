@@ -1,10 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ABILITIES, SKILLS, type Localized } from '../model/schema';
 import { deriveSheet, type Computed } from '../rules';
 import type { Character } from '../model/schema';
 import { downloadJson } from './download';
 import { Editor } from './edit/Editor';
+import { LevelUpWizard } from './LevelUpWizard';
+import { SnapshotsPanel } from './SnapshotsPanel';
+import { UndoToast } from './UndoToast';
+import { SheetLists } from './SheetLists';
 import { useSheet } from './store';
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -52,7 +56,24 @@ export function Sheet({ character: c }: { character: Character }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'ru' | 'en';
   const loc = (l: Localized | undefined) => l?.[lang] ?? l?.en ?? l?.ru ?? '';
-  const { damage, heal, setExhaustion, shortRest, longRest, update, mutate, saveState, exportFile, error } = useSheet();
+  const { damage, heal, setExhaustion, shortRest, longRest, update, mutate, saveState, exportFile, error, undo, redo, history } = useSheet();
+  const [showSnapshots, setShowSnapshots] = useState(false);
+  const [showLevelUp, setShowLevelUp] = useState(false);
+
+  // Ctrl/Cmd+Z — отмена, Ctrl/Cmd+Shift+Z и Ctrl+Y — повтор.
+  // В полях ввода оставляем родную отмену браузера (по буквам).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.closest('input, textarea, select, [contenteditable]')) return;
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, redo]);
   const s = useMemo(() => deriveSheet(c), [c]);
   const [hpInput, setHpInput] = useState('');
   // Новый персонаж без классов сразу открывается в редактировании.
@@ -63,7 +84,7 @@ export function Sheet({ character: c }: { character: Character }) {
     if (!Number.isFinite(n) || n === 0) return;
     if (kind === 'damage') damage(n);
     else if (kind === 'heal') heal(n);
-    else mutate((d) => { d.hp.temp = Math.max(d.hp.temp, n); });
+    else mutate((d) => { d.hp.temp = Math.max(d.hp.temp, n); }, { key: 'toast.temp', params: { n } });
     setHpInput('');
   };
 
@@ -72,6 +93,9 @@ export function Sheet({ character: c }: { character: Character }) {
       <nav className="topbar">
         <a href="#/" className="back">← {t('list.title')}</a>
         <span className={`save ${saveState}`}>{t(`save.${saveState}`)}</span>
+        <button onClick={undo} disabled={history.past.length === 0} aria-label={t('undo.undo')} title={`${t('undo.undo')} (Ctrl/⌘+Z)`}>↶</button>
+        <button onClick={redo} disabled={history.future.length === 0} aria-label={t('undo.redo')} title={`${t('undo.redo')} (Ctrl/⌘+Shift+Z)`}>↷</button>
+        <button onClick={() => setShowSnapshots(!showSnapshots)} aria-pressed={showSnapshots}>{t('snapshots.title')}</button>
         <button className={editing ? 'primary' : ''} onClick={() => setEditing(!editing)} aria-pressed={editing}>
           {editing ? t('edit.done') : t('edit.edit')}
         </button>
@@ -96,6 +120,7 @@ export function Sheet({ character: c }: { character: Character }) {
               </span>
             ))}
             <span>· {t('sheet.level')} {s.totalLevel} · {t('sheet.pb')} {signed(s.proficiencyBonus)}</span>
+            <button className="levelup-btn" onClick={() => setShowLevelUp(true)} disabled={showLevelUp}>+1 {t('sheet.level').toLowerCase()}</button>
           </div>
         </div>
         <button className="lang" onClick={() => void i18n.changeLanguage(lang === 'ru' ? 'en' : 'ru')}>
@@ -104,6 +129,9 @@ export function Sheet({ character: c }: { character: Character }) {
       </header>
 
       {error && <p className="frame note error" role="alert">{error}</p>}
+      {showLevelUp && <LevelUpWizard character={c} onClose={() => setShowLevelUp(false)} />}
+      {showSnapshots && <SnapshotsPanel onClose={() => setShowSnapshots(false)} />}
+      <UndoToast />
 
       {editing ? <Editor /> : <>
       <section className="frame vitals">
@@ -129,9 +157,9 @@ export function Sheet({ character: c }: { character: Character }) {
             <div className="death-saves">
               <span>{t('sheet.deathSaves')}</span>
               <span>{t('sheet.successes')} <Pips total={3} used={3 - c.hp.deathSaves.successes} label={t('sheet.successes')}
-                onChange={(u) => mutate((d) => { d.hp.deathSaves.successes = 3 - u; })} /></span>
+                onChange={(u) => mutate((d) => { d.hp.deathSaves.successes = 3 - u; }, { key: 'toast.deathSave' })} /></span>
               <span>{t('sheet.failures')} <Pips total={3} used={3 - c.hp.deathSaves.failures} label={t('sheet.failures')}
-                onChange={(u) => mutate((d) => { d.hp.deathSaves.failures = 3 - u; })} /></span>
+                onChange={(u) => mutate((d) => { d.hp.deathSaves.failures = 3 - u; }, { key: 'toast.deathSave' })} /></span>
             </div>
           )}
         </div>
@@ -195,14 +223,14 @@ export function Sheet({ character: c }: { character: Character }) {
               <li key={i}>
                 {t('sheet.slotLevel', { level: i + 1 })}
                 <Pips total={n} used={Math.min(n, c.slotsUsed[String(i + 1)] ?? 0)} label={t('sheet.slotLevel', { level: i + 1 })}
-                  onChange={(u) => mutate((d) => { d.slotsUsed[String(i + 1)] = Math.max(0, u); })} />
+                  onChange={(u) => mutate((d) => { d.slotsUsed[String(i + 1)] = Math.max(0, u); }, { key: 'toast.slot', params: { level: i + 1 } })} />
               </li>
             ))}
             {s.slots.pact.count > 0 && (
               <li>
                 {t('sheet.pact')} ({t('sheet.slotLevel', { level: s.slots.pact.level })})
                 <Pips total={s.slots.pact.count} used={Math.min(s.slots.pact.count, c.pactSlotsUsed)} label={t('sheet.pact')}
-                  onChange={(u) => mutate((d) => { d.pactSlotsUsed = Math.max(0, u); })} />
+                  onChange={(u) => mutate((d) => { d.pactSlotsUsed = Math.max(0, u); }, { key: 'toast.pact' })} />
               </li>
             )}
           </ul>
@@ -214,7 +242,8 @@ export function Sheet({ character: c }: { character: Character }) {
                 {loc(c.resources.find((x) => x.id === r.id)?.name)}
                 {r.error ? <span className="warn small">{t('edit.formulaError')}</span> : (
                   <Pips total={r.max} used={Math.min(r.max, r.used)} label={loc(c.resources.find((x) => x.id === r.id)?.name)}
-                    onChange={(u) => mutate((d) => { const x = d.resources.find((y) => y.id === r.id); if (x) x.used = Math.max(0, u); })} />
+                    onChange={(u) => mutate((d) => { const x = d.resources.find((y) => y.id === r.id); if (x) x.used = Math.max(0, u); },
+                      { key: 'toast.resource', params: { name: loc(c.resources.find((x) => x.id === r.id)?.name) } })} />
                 )}
               </li>
             ))}
@@ -233,6 +262,7 @@ export function Sheet({ character: c }: { character: Character }) {
           </div>
         </section>
       </div>
+      <SheetLists c={c} />
       </>}
     </main>
   );

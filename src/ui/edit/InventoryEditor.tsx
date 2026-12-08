@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
+import { itemFromSrd } from '../../content/srd';
 import { itemKind, newItem, type ItemKind } from '../../model/factory';
 import type { Item } from '../../model/schema';
 import { deriveSheet } from '../../rules';
 import { CheckField, ItemRow, NumField, Section, SelectField, TextField } from '../fields';
+import { SrdPicker } from '../SrdPicker';
 import { setLocalized, useEditor } from './context';
 
 const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
@@ -17,6 +19,7 @@ export function InventoryEditor() {
   const { c, mutate, t, lang, loc } = useEditor();
   const s = useMemo(() => deriveSheet(c), [c]);
   const [open, setOpen] = useState<string | null>(null);
+  const [picker, setPicker] = useState(false);
 
   const edit = (id: string, fn: (i: Item) => void) =>
     mutate((d) => {
@@ -35,10 +38,23 @@ export function InventoryEditor() {
       title={t('edit.inventory')}
       actions={
         <span className="row">
+          <button onClick={() => setPicker(true)}>{t('srd.fromSrd')}</button>
           {KINDS.map((k) => <button key={k} onClick={() => add(k)}>+ {t(`itemKind.${k}`)}</button>)}
         </span>
       }
     >
+      {picker && (
+        <SrdPicker kind="items" edition={c.baseEdition} onClose={() => setPicker(false)}
+          onPick={(srd, i) => {
+            const it = itemFromSrd(srd, i, lang);
+            mutate((d) => {
+              // Повторное добавление обычного предмета — увеличиваем количество.
+              const same = !it.weapon && !it.armor && !i.magic ? d.inventory.find((x) => x.entry.ref?.id === i.id && x.entry.ref.source === srd.source) : undefined;
+              if (same) same.quantity += 1;
+              else d.inventory.push(it);
+            }, { key: 'toast.added', params: { name: loc(i.name) } });
+          }} />
+      )}
       <div className="grid coins">
         {COINS.map((k) => (
           <NumField key={k} label={t(`coin.${k}`)} value={c.currency[k]} min={0} className="short"

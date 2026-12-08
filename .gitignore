@@ -7,3 +7,4 @@ coverage
 
 # Локальные настройки Claude Code (пути этой машины)
 .claude/
+data/srd-raw/

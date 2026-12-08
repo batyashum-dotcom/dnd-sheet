@@ -24,8 +24,21 @@ npm run build      # продакшен-сборка + PWA
 | `src/model/` | zod-схема персонажа (источник типов), миграции, фабрика |
 | `src/rules/` | Чистые функции расчёта, без React. Всё производное считается здесь |
 | `src/storage/` | IndexedDB (Dexie) |
-| `src/content/` | Данные SRD (пока только демо-персонаж) |
+| `src/content/` | Каталог классов, справочник SRD (`srd/`), демо-персонаж |
+| `scripts/` | Загрузка и сборка справочника SRD |
 | `src/i18n/` | Строки интерфейса RU/EN |
 | `src/ui/` | Компоненты, стор, тема |
 
 Главный принцип: персонаж хранит только введённые данные, `deriveSheet(character)` возвращает весь рассчитанный лист.
+
+## Справочник SRD
+
+Готовые файлы справочника лежат в `src/content/srd/data/` и попадают в git. Пересобирать их нужно, только если меняется источник или русский слой:
+
+```bash
+npm run srd:fetch   # сырые JSON 5e-bits (коммит зафиксирован) → data/srd-raw/ (не в git)
+npm run srd:build   # → src/content/srd/data/{2014,2024}.json и .ru.json
+```
+
+Наш перевод вносится в `src/content/srd/ru-manual.json` (поверх черновых названий из 5e-bits), затем `npm run srd:build`.
+Тексты SRD 5.1 / 5.2 — © Wizards of the Coast, CC-BY-4.0; данные 5e-bits — MIT.
