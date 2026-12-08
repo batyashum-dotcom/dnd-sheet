@@ -17,6 +17,13 @@ npm run typecheck  # проверка типов
 npm run build      # продакшен-сборка + PWA
 ```
 
+## Публикация
+
+Сайт собирает Cloudflare Pages из ветки `main` на GitHub: каждый push публикует новую версию.
+Настройки проекта в Cloudflare: Framework preset — None, Build command — `npm run build`,
+Build output directory — `dist`. Версия Node берётся из `.node-version`.
+Заголовки кэширования — в `public/_headers` (сервис-воркер и `index.html` не кэшируются, чтобы обновления доходили сразу).
+
 ## Структура
 
 | Папка | Что внутри |
