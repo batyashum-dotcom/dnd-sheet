@@ -1,0 +1,67 @@
+import { useMemo } from 'react';
+import { newModifier } from '../../model/factory';
+import { ABILITIES, SKILLS, type Modifier } from '../../model/schema';
+import { isSourceActive } from '../../rules';
+import { ItemRow, NumField, Section, SelectField, TextField } from '../fields';
+import { useEditor } from './context';
+
+type TFn = ReturnType<typeof useEditor>['t'];
+
+/** Все цели модификаторов, которые понимает src/rules, с подписями. */
+export function modifierTargets(t: TFn, extra: string[] = []): { value: string; label: string }[] {
+  const list = [
+    { value: 'ac', label: t('sheet.ac') },
+    { value: 'initiative', label: t('sheet.initiative') },
+    { value: 'hp.max', label: t('target.hpMax') },
+    { value: 'speed.all', label: `${t('sheet.speed')}: ${t('target.all')}` },
+    ...(['walk', 'fly', 'swim', 'climb', 'burrow'] as const).map((k) => ({ value: `speed.${k}`, label: `${t('sheet.speed')}: ${t(`speed.${k}`)}` })),
+    ...ABILITIES.map((a) => ({ value: `ability.${a}`, label: `${t('target.ability')}: ${t(`ability.${a}`)}` })),
+    { value: 'save.all', label: `${t('target.save')}: ${t('target.all')}` },
+    ...ABILITIES.map((a) => ({ value: `save.${a}`, label: `${t('target.save')}: ${t(`ability.${a}`)}` })),
+    { value: 'check.all', label: `${t('target.check')}: ${t('target.all')}` },
+    ...ABILITIES.map((a) => ({ value: `check.${a}`, label: `${t('target.check')}: ${t(`ability.${a}`)}` })),
+    ...SKILLS.map((k) => ({ value: `skill.${k}`, label: `${t('target.skill')}: ${t(`skill.${k}`)}` })),
+    { value: 'passive.perception', label: t('sheet.passivePerception') },
+    { value: 'attack.all', label: `${t('target.attack')}: ${t('target.all')}` },
+    { value: 'spell.dc', label: t('target.spellDC') },
+    { value: 'spell.attack', label: t('target.spellAttack') },
+  ];
+  // Цели, которых нет в списке (например, attack.<id> из импорта), не теряем.
+  for (const e of extra) if (!list.some((x) => x.value === e)) list.push({ value: e, label: e });
+  return list;
+}
+
+export function ModifiersEditor() {
+  const { c, mutate, t, loc } = useEditor();
+  const targets = useMemo(() => modifierTargets(t, c.modifiers.map((m) => m.target)), [t, c.modifiers]);
+  const sources = [
+    { value: '', label: t('target.always') },
+    ...c.inventory.map((i) => ({ value: i.id, label: `${t('target.item')}: ${loc(i.entry.name) || '—'}` })),
+    ...c.features.map((f) => ({ value: f.id, label: `${t('target.feature')}: ${loc(f.entry.name) || '—'}` })),
+  ];
+  const edit = (id: string, fn: (m: Modifier) => void) =>
+    mutate((d) => {
+      const m = d.modifiers.find((x) => x.id === id);
+      if (m) fn(m);
+    });
+
+  return (
+    <Section title={t('edit.modifiers')}
+      actions={<button onClick={() => mutate((d) => { d.modifiers.push(newModifier('ac', '')); })}>+ {t('edit.addModifier')}</button>}>
+      <p className="muted small">{t('edit.modifiersHint')}</p>
+      {c.modifiers.map((m) => (
+        <ItemRow key={m.id} removeLabel={t('edit.remove')} onRemove={() => mutate((d) => { d.modifiers = d.modifiers.filter((x) => x.id !== m.id); })}>
+          <TextField label={t('edit.modLabel')} value={m.label} placeholder={t('edit.modLabelPh')} onChange={(v) => edit(m.id, (x) => { x.label = v; })} />
+          <SelectField label={t('edit.modTarget')} value={m.target} options={targets} onChange={(v) => edit(m.id, (x) => { x.target = v; })} />
+          <SelectField label={t('edit.modKind')} value={m.kind} className="short"
+            options={[{ value: 'add', label: t('modKind.add') }, { value: 'set', label: t('modKind.set') }] as const}
+            onChange={(v) => edit(m.id, (x) => { x.kind = v; })} />
+          <NumField label={t('edit.modValue')} value={m.value} min={-99} max={999} className="short" onChange={(v) => v !== undefined && edit(m.id, (x) => { x.value = v; })} />
+          <SelectField label={t('edit.modSource')} value={m.sourceId ?? ''} options={sources}
+            onChange={(v) => edit(m.id, (x) => { x.sourceId = v || undefined; })} />
+          {!isSourceActive(c, m.sourceId) && <p className="warn small wide">{t('edit.modInactive')}</p>}
+        </ItemRow>
+      ))}
+    </Section>
+  );
+}

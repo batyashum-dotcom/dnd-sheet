@@ -1,0 +1,217 @@
+import { ABILITIES, SKILLS, type Ability, type Character, type Skill } from '../model/schema';
+import { armorClass, type ArmorClassResult } from './armor';
+import { unarmedStrike, weaponAttacks, type UnarmedStrike, type WeaponAttack } from './attacks';
+import { ABILITY_ABBR, abilityModifier, proficiencyBonus, ruleEdition, totalLevel } from './core';
+import { encumbrance, type Encumbrance } from './encumbrance';
+import { exhaustionEffects, type ExhaustionEffects } from './exhaustion';
+import { evaluateFormula, FormulaError, type FormulaScope } from './formula';
+import { hitDice, maxHp } from './hp';
+import { compute, type Computed, type Part } from './modifiers';
+import { spellSlots, type SpellSlots } from './spellcasting';
+
+export const SKILL_ABILITY: Record<Skill, Ability> = {
+  acrobatics: 'dex', animalHandling: 'wis', arcana: 'int', athletics: 'str', deception: 'cha',
+  history: 'int', insight: 'wis', intimidation: 'cha', investigation: 'int', medicine: 'wis',
+  nature: 'int', perception: 'wis', performance: 'cha', persuasion: 'cha', religion: 'int',
+  sleightOfHand: 'dex', stealth: 'dex', survival: 'wis',
+};
+
+export interface SkillResult extends Computed {
+  ability: Ability;
+  proficiency: 0 | 0.5 | 1 | 2;
+  disadvantage: boolean;
+}
+
+export interface SpellcastingResult {
+  classId: string;
+  ability: Ability;
+  saveDC: Computed;
+  attack: Computed;
+}
+
+export interface ResourceResult {
+  id: string;
+  max: number;
+  used: number;
+  error?: string;
+}
+
+export interface DerivedSheet {
+  totalLevel: number;
+  proficiencyBonus: number;
+  abilities: Record<Ability, Computed & { modifier: number }>;
+  saves: Record<Ability, Computed & { proficient: boolean; disadvantage: boolean }>;
+  /** Проверки характеристик без навыка (Мастер на все руки применяется). */
+  checks: Record<Ability, Computed & { disadvantage: boolean }>;
+  skills: Record<Skill, SkillResult>;
+  passive: { perception: Computed; insight: Computed; investigation: Computed };
+  initiative: Computed;
+  armorClass: ArmorClassResult;
+  speed: Record<'walk' | 'fly' | 'swim' | 'climb' | 'burrow', Computed | null>;
+  hp: { max: Computed; current: number; temp: number };
+  hitDice: ReturnType<typeof hitDice>;
+  exhaustion: ExhaustionEffects;
+  spellcasting: SpellcastingResult[];
+  slots: SpellSlots;
+  attacks: WeaponAttack[];
+  unarmed: UnarmedStrike;
+  encumbrance: Encumbrance;
+  resources: ResourceResult[];
+  /** Сл спасброска Телосложения для поддержания концентрации при уроне. */
+  concentrationDC: (damage: number) => number;
+}
+
+const profBonus = (level: 0 | 0.5 | 1 | 2, pb: number): number => Math.floor(level * pb);
+const PROF_LABEL = { 0: '', 0.5: 'Половина БМ', 1: 'Мастерство', 2: 'Компетентность' } as const;
+
+export function deriveSheet(c: Character): DerivedSheet {
+  const level = totalLevel(c);
+  const pb = proficiencyBonus(Math.max(1, level));
+  const ex = exhaustionEffects(c);
+
+  // Характеристики
+  const abilities = {} as DerivedSheet['abilities'];
+  for (const a of ABILITIES) {
+    const r = compute(c, [{ label: 'База', value: c.abilities[a].base }], [`ability.${a}`]);
+    const value = Math.min(30, Math.max(1, r.value));
+    abilities[a] = { ...r, value, modifier: abilityModifier(value) };
+  }
+  const mods = Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].modifier])) as Record<Ability, number>;
+  const scores = Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].value])) as Record<Ability, number>;
+  const exPart: Part[] = ex.d20Penalty ? [{ label: 'Истощение', value: ex.d20Penalty }] : [];
+
+  // Спасброски
+  const saves = {} as DerivedSheet['saves'];
+  for (const a of ABILITIES) {
+    const proficient = c.proficiencies.saves.includes(a);
+    const parts: Part[] = [{ label: ABILITY_ABBR[a], value: mods[a] }];
+    if (proficient) parts.push({ label: 'Мастерство', value: pb });
+    saves[a] = {
+      ...compute(c, [...parts, ...exPart], [`save.${a}`, 'save.all']),
+      proficient,
+      disadvantage: ex.attackSaveDisadvantage,
+    };
+  }
+
+  // Проверки характеристик
+  const checks = {} as DerivedSheet['checks'];
+  for (const a of ABILITIES) {
+    const parts: Part[] = [{ label: ABILITY_ABBR[a], value: mods[a] }];
+    if (c.proficiencies.jackOfAllTrades) parts.push({ label: PROF_LABEL[0.5], value: profBonus(0.5, pb) });
+    checks[a] = { ...compute(c, [...parts, ...exPart], [`check.${a}`, 'check.all']), disadvantage: ex.checkDisadvantage };
+  }
+
+  // Навыки
+  const skills = {} as DerivedSheet['skills'];
+  for (const s of SKILLS) {
+    const ability = SKILL_ABILITY[s];
+    let prof = c.proficiencies.skills[s] ?? 0;
+    if (prof === 0 && c.proficiencies.jackOfAllTrades) prof = 0.5;
+    const parts: Part[] = [{ label: ABILITY_ABBR[ability], value: mods[ability] }];
+    if (prof > 0) parts.push({ label: PROF_LABEL[prof], value: profBonus(prof, pb) });
+    skills[s] = {
+      ...compute(c, [...parts, ...exPart], [`skill.${s}`, 'check.all', `check.${ability}`]),
+      ability,
+      proficiency: prof,
+      disadvantage: ex.checkDisadvantage,
+    };
+  }
+
+  // Пассивные проверки: 10 + навык (штраф истощения 2024 входит в навык).
+  // Помеха 2014 даёт −5 к пассивной проверке.
+  const passive = (s: Skill): Computed => {
+    const parts: Part[] = [{ label: 'Базовое', value: 10 }, { label: 'Навык', value: skills[s].value }];
+    if (skills[s].disadvantage) parts.push({ label: 'Помеха', value: -5 });
+    return compute(c, parts, [`passive.${s}`]);
+  };
+
+  // Инициатива — проверка Ловкости (Мастер на все руки применяется).
+  const initParts: Part[] = [{ label: ABILITY_ABBR.dex, value: mods.dex }];
+  if (c.proficiencies.jackOfAllTrades) initParts.push({ label: PROF_LABEL[0.5], value: profBonus(0.5, pb) });
+  const initiative = compute(c, [...initParts, ...exPart], ['initiative', 'check.all', 'check.dex']);
+
+  const ac = armorClass(c, mods, scores);
+  const enc = encumbrance(c, scores.str);
+
+  // Скорость
+  const speedFor = (kind: keyof DerivedSheet['speed']): Computed | null => {
+    const base = c.movement[kind];
+    if (base === undefined) return null;
+    const parts: Part[] = [{ label: 'Базовая', value: base }];
+    if (ac.strTooLow) parts.push({ label: 'Тяжёлый доспех', value: -10 });
+    if (enc.speedPenalty) parts.push({ label: 'Загруженность', value: -enc.speedPenalty });
+    if (ex.speedPenalty) parts.push({ label: 'Истощение', value: -ex.speedPenalty });
+    const r = compute(c, parts, [`speed.${kind}`, 'speed.all']);
+    const value = Math.max(0, Math.floor((r.value * ex.speedMultiplier) / 5) * 5);
+    return value === r.value ? r : { ...r, value, parts: [...r.parts, { label: 'Истощение', value: value - r.value }] };
+  };
+
+  // Заклинательство
+  const spellcasting: SpellcastingResult[] = c.classes
+    .filter((cl) => cl.spellcasting && cl.spellcasting.progression !== 'none')
+    .map((cl) => {
+      const a = cl.spellcasting!.ability;
+      const base: Part[] = [{ label: 'Мастерство', value: pb }, { label: ABILITY_ABBR[a], value: mods[a] }];
+      return {
+        classId: cl.id,
+        ability: a,
+        saveDC: compute(c, [{ label: 'Базовое', value: 8 }, ...base], ['spell.dc', `spell.dc.${cl.id}`]),
+        attack: compute(c, [...base, ...exPart], ['spell.attack', `spell.attack.${cl.id}`]),
+      };
+    });
+
+  // Ресурсы по формулам
+  const scope: FormulaScope = {
+    vars: {
+      PB: pb,
+      LEVEL: level,
+      ...Object.fromEntries(ABILITIES.map((a) => [`${a.toUpperCase()}_MOD`, mods[a]])),
+      ...Object.fromEntries(ABILITIES.map((a) => [a.toUpperCase(), scores[a]])),
+    },
+    classLevel: (key) => {
+      const k = key.toLowerCase();
+      return c.classes
+        .filter((cl) => cl.id === key || cl.entry.ref?.id === k || cl.entry.name.en?.toLowerCase() === k)
+        .reduce((s, cl) => s + cl.level, 0);
+    },
+  };
+  const resources: ResourceResult[] = c.resources.map((r) => {
+    try {
+      return { id: r.id, max: Math.max(0, evaluateFormula(r.max, scope)), used: r.used };
+    } catch (e) {
+      return { id: r.id, max: 0, used: r.used, error: e instanceof FormulaError ? e.message : String(e) };
+    }
+  });
+
+  const hpMax = maxHp(c, mods.con, ex.hpMaxHalved);
+  const concentrationCap = ruleEdition(c, 'concentrationDC') === '2024';
+
+  return {
+    totalLevel: level,
+    proficiencyBonus: pb,
+    abilities,
+    saves,
+    checks,
+    skills,
+    passive: { perception: passive('perception'), insight: passive('insight'), investigation: passive('investigation') },
+    initiative,
+    armorClass: ac,
+    speed: {
+      walk: speedFor('walk'), fly: speedFor('fly'), swim: speedFor('swim'),
+      climb: speedFor('climb'), burrow: speedFor('burrow'),
+    },
+    hp: { max: hpMax, current: Math.min(c.hp.current, hpMax.value), temp: c.hp.temp },
+    hitDice: hitDice(c),
+    exhaustion: ex,
+    spellcasting,
+    slots: spellSlots(c),
+    attacks: weaponAttacks(c, mods, pb, ex.d20Penalty),
+    unarmed: unarmedStrike(ruleEdition(c, 'unarmedStrike'), mods.str, pb, ex.d20Penalty),
+    encumbrance: enc,
+    resources,
+    concentrationDC: (damage) => {
+      const dc = Math.max(10, Math.floor(damage / 2));
+      return concentrationCap ? Math.min(30, dc) : dc;
+    },
+  };
+}
