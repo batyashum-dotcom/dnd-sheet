@@ -386,6 +386,10 @@
     "concOff": "Concentration ended",
     "concLost": "{{name}} — concentration lost",
     "damageConc": "Damage {{n}} · Concentration: CON save DC {{dc}}",
+    "damageDown": "Damage {{n}} · 0 HP: unconscious",
+    "damageDownConc": "Damage {{n}} · 0 HP: unconscious, concentration on “{{spell}}” ends",
+    "damageFailure": "Damage {{n}} at 0 HP · death save failure ({{failures}}/3)",
+    "damageDead": "Damage {{n}} · the character dies",
     "shortRestDice": "Short rest · Hit Dice spent: {{n}}",
     "portrait": "Portrait updated",
     "portraitRemoved": "Portrait removed",
@@ -757,7 +761,7 @@
   },
   "death": {
     "reset": "Reset",
-    "dead": "The character is dead (3 failures).",
+    "dead": "The character is dead.",
     "stable": "Stable (3 successes): 0 HP and unconscious, but no more rolls.",
     "rollHint": "At 0 HP: roll a d20 at the start of your turn. 10+ is a success, 1 counts as two failures, 20 — get up with 1 HP.",
     "idleHint": "Rolled when hit points drop to 0. Marks reset when you are healed."

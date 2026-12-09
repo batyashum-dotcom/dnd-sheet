@@ -46,11 +46,37 @@ export interface HpState {
   deathSaves: { successes: number; failures: number };
 }
 
-/** Урон: сначала временные хиты, потом текущие; не ниже 0. */
-export function applyDamage(hp: HpState, amount: number): HpState {
+/**
+ * Что урон сделал с персонажем:
+ * hurt — просто потерял хиты; down — упал до 0; failure — урон при 0 хитов (провал спасброска от смерти);
+ * dead — мгновенная смерть (остаток урона после падения до 0 не меньше максимума хитов) или третий провал.
+ */
+export type DamageOutcome = 'hurt' | 'down' | 'failure' | 'dead';
+
+/**
+ * Урон: сначала временные хиты, потом текущие; не ниже 0.
+ * С известным максимумом хитов (max) применяются правила 0 хитов (одинаковы в 2014 и 2024):
+ * остаток урона ≥ максимума — мгновенная смерть; урон при 0 хитов — провал спасброска от смерти
+ * (а если урон ≥ максимума — смерть); стабилизированный снова начинает умирать.
+ * Критическое попадание (2 провала) лист не знает — второй провал игрок отметит сам.
+ */
+export function applyDamage(hp: HpState, amount: number, max?: number): HpState & { outcome: DamageOutcome } {
   const dmg = Math.max(0, amount);
   const fromTemp = Math.min(hp.temp, dmg);
-  return { ...hp, temp: hp.temp - fromTemp, current: Math.max(0, hp.current - (dmg - fromTemp)) };
+  const toHp = dmg - fromTemp;
+  const current = Math.max(0, hp.current - toHp);
+  const next = { ...hp, temp: hp.temp - fromTemp, current };
+  if (max === undefined || max <= 0 || toHp === 0) return { ...next, outcome: 'hurt' };
+  const dead = { ...next, deathSaves: { ...hp.deathSaves, failures: 3 }, outcome: 'dead' as const };
+  if (hp.current > 0) {
+    if (current > 0) return { ...next, outcome: 'hurt' };
+    return toHp - hp.current >= max ? dead : { ...next, outcome: 'down' };
+  }
+  // Уже на 0 хитов.
+  if (toHp >= max) return dead;
+  const failures = Math.min(3, hp.deathSaves.failures + 1);
+  const successes = hp.deathSaves.successes >= 3 ? 0 : hp.deathSaves.successes;
+  return { ...next, deathSaves: { successes, failures }, outcome: failures >= 3 ? 'dead' : 'failure' };
 }
 
 /** Лечение до максимума; лечение с 0 хитов сбрасывает спасброски от смерти. */

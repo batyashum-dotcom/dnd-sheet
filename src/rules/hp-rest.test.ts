@@ -59,6 +59,28 @@ describe('урон и лечение', () => {
     expect(applyDamage(hp, 100)).toMatchObject({ current: 0, temp: 0 });
   });
 
+  it('без максимума хитов правила 0 хитов не применяются', () => {
+    expect(applyDamage(hp, 100).outcome).toBe('hurt');
+  });
+
+  it('падение до 0: остаток урона ≥ максимума — мгновенная смерть, иначе без сознания', () => {
+    const full = { current: 25, temp: 0, deathSaves: { successes: 0, failures: 0 } };
+    expect(applyDamage(full, 56, 32)).toMatchObject({ current: 0, outcome: 'down' }); // остаток 31
+    expect(applyDamage(full, 57, 32)).toMatchObject({ current: 0, outcome: 'dead', deathSaves: { failures: 3 } }); // остаток 32
+    expect(applyDamage({ ...full, temp: 10 }, 60, 32).outcome).toBe('down'); // временные хиты съели 10
+  });
+
+  it('урон при 0 хитов — провал спасброска; урон ≥ максимума — смерть', () => {
+    const down = { current: 0, temp: 0, deathSaves: { successes: 1, failures: 1 } };
+    expect(applyDamage(down, 3, 32)).toMatchObject({ outcome: 'failure', deathSaves: { successes: 1, failures: 2 } });
+    expect(applyDamage({ ...down, deathSaves: { successes: 0, failures: 2 } }, 3, 32)).toMatchObject({ outcome: 'dead', deathSaves: { failures: 3 } });
+    expect(applyDamage(down, 32, 32)).toMatchObject({ outcome: 'dead', deathSaves: { failures: 3 } });
+    // стабилизированный снова умирает
+    expect(applyDamage({ ...down, deathSaves: { successes: 3, failures: 0 } }, 1, 32).deathSaves).toEqual({ successes: 0, failures: 1 });
+    // урон целиком во временные хиты — не провал
+    expect(applyDamage({ ...down, temp: 5 }, 3, 32)).toMatchObject({ outcome: 'hurt', deathSaves: down.deathSaves });
+  });
+
   it('лечение не превышает максимум и сбрасывает спасброски от смерти с нуля', () => {
     expect(applyHealing(hp, 50, 12).current).toBe(12);
     expect(applyHealing({ ...hp, current: 0 }, 3, 12)).toMatchObject({ current: 3, deathSaves: { successes: 0, failures: 0 } });
