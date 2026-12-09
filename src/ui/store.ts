@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { demoCharacter } from '../content/demo';
 import { createCharacter } from '../model/factory';
 import { Character as CharacterSchema, type Character, type Edition, type Snapshot } from '../model/schema';
-import { applyDamage, applyHealing, applyLevelUp, deriveSheet, longRestFull, shortRestWithRolls, type LevelUpChoice } from '../rules';
+import { applyLevelUp, damageCharacter, healCharacter, longRestFull, shortRestWithRolls, type LevelUpChoice } from '../rules';
 import { CharacterRepo, type CharacterSummary } from '../storage/repo';
 import {
   applyImport, exportCharacters, exportFileName, parseImport,
@@ -286,14 +286,21 @@ export const useSheet = create<SheetState>((set, get) => {
     },
     damage: (n) => {
       const c = get().current;
-      // Урон по концентрирующемуся персонажу (даже во временные хиты) — подсказка Сл спасброска.
-      const action: ActionInfo = c?.concentration
-        ? { key: 'toast.damageConc', params: { n, dc: deriveSheet(c).concentrationDC(n) } }
+      if (!c) return;
+      const r = damageCharacter(c, n);
+      // Урон по концентрирующемуся персонажу (даже во временные хиты) — подсказка Сл спасброска;
+      // при падении до 0 — что случилось с персонажем и концентрацией.
+      const action: ActionInfo =
+        r.outcome === 'dead' ? { key: 'toast.damageDead', params: { n } }
+        : r.outcome === 'failure' ? { key: 'toast.damageFailure', params: { n, failures: r.character.hp.deathSaves.failures } }
+        : r.outcome === 'down' ? (r.concentrationLost
+          ? { key: 'toast.damageDownConc', params: { n, spell: r.concentrationLost } }
+          : { key: 'toast.damageDown', params: { n } })
+        : r.concentrationDC !== undefined ? { key: 'toast.damageConc', params: { n, dc: r.concentrationDC } }
         : { key: 'toast.damage', params: { n } };
-      edit((x) => ({ ...x, hp: { ...x.hp, ...applyDamage(x.hp, n) } }), action);
+      edit(() => r.character, action);
     },
-    heal: (n) =>
-      edit((c) => ({ ...c, hp: { ...c.hp, ...applyHealing(c.hp, n, deriveSheet(c).hp.max.value) } }), { key: 'toast.heal', params: { n } }),
+    heal: (n) => edit((c) => healCharacter(c, n), { key: 'toast.heal', params: { n } }),
     setExhaustion: (level) =>
       edit((c) => ({
         ...c,

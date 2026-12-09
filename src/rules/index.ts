@@ -6,6 +6,7 @@ export * from './formula';
 export * from './spellcasting';
 export * from './encumbrance';
 export * from './hp';
+export * from './damage';
 export * from './armor';
 export * from './attacks';
 export * from './damageTypes';

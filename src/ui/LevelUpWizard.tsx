@@ -19,7 +19,7 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
   const [mode, setMode] = useState<TargetMode>(() =>
     c.classes[0] ? { kind: 'existing', classId: c.classes[0].id } : { kind: 'new' });
   const [edition, setEdition] = useState<Edition>(c.baseEdition);
-  const [key, setKey] = useState<ClassKey | 'custom'>('fighter');
+  const [keyPick, setKey] = useState<ClassKey | 'custom'>('fighter');
   const [customName, setCustomName] = useState('');
   const [customDie, setCustomDie] = useState<CharacterClass['hitDie']>(8);
   const [hpMode, setHpMode] = useState<'average' | 'roll'>('average');
@@ -33,6 +33,14 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
   const [addProfs, setAddProfs] = useState(true);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+
+  // Мультикласс — только в класс, которого у персонажа ещё нет (в любой редакции):
+  // повышать уже взятый класс нужно через его строку выше, иначе выйдет «Волшебник 5 + Волшебник 1».
+  const taken = new Set(c.classes.map((cl) => cl.entry.ref?.id).filter(Boolean));
+  const newClassOptions = CLASS_CATALOG[edition].filter((d) => !taken.has(d.key));
+  const key: ClassKey | 'custom' = keyPick === 'custom' || newClassOptions.some((d) => d.key === keyPick)
+    ? keyPick
+    : newClassOptions[0]?.key ?? 'custom';
 
   const classEdition: Edition = mode.kind === 'existing'
     ? c.classes.find((x) => x.id === mode.classId)?.entry.edition ?? c.baseEdition
@@ -104,7 +112,7 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
             </label>
             <label className="field"><span>{t('edit.class')}</span>
               <select value={key} onChange={(e) => setKey(e.target.value as ClassKey | 'custom')}>
-                {CLASS_CATALOG[edition].map((d) => <option key={d.key} value={d.key}>{loc(d.name)} (d{d.hitDie})</option>)}
+                {newClassOptions.map((d) => <option key={d.key} value={d.key}>{loc(d.name)} (d{d.hitDie})</option>)}
                 <option value="custom">{t('levelUp.customClass')}…</option>
               </select>
             </label>
