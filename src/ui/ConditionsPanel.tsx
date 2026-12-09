@@ -16,6 +16,17 @@ export function ConditionsPanel({ c, s }: { c: Character; s: DerivedSheet }) {
   const srd = useSrd(edition);
   const [open, setOpen] = useState<ConditionId | null>(null);
   const [concDraft, setConcDraft] = useState('');
+  const [ref, setRef] = useState(false);
+  const condText = (id: ConditionId) => {
+    const x = srd?.conditions[id];
+    if (!x) return <p className="muted small">{t('srd.loading')}</p>;
+    return (
+      <>
+        {lang === 'ru' && !x.text.ru && <p className="muted small">{t('srd.notTranslated')}</p>}
+        <SrdText text={loc(x.text)} />
+      </>
+    );
+  };
 
   const active: ConditionId[] = c.conditions.map((x) => x.id).filter((id) => id !== 'exhaustion');
   const available = CONDITIONS.filter((id) => id !== 'exhaustion' && !active.includes(id));
@@ -70,13 +81,17 @@ export function ConditionsPanel({ c, s }: { c: Character; s: DerivedSheet }) {
         </p>
       )}
       {open && active.includes(open) && (
-        <div className="srd-detail">
-          {srd?.conditions[open] ? (
-            <>
-              {lang === 'ru' && !srd.conditions[open]!.text.ru && <p className="muted small">{t('srd.notTranslated')}</p>}
-              <SrdText text={loc(srd.conditions[open]!.text)} />
-            </>
-          ) : <p className="muted small">{t('srd.loading')}</p>}
+        <div className="srd-detail">{condText(open)}</div>
+      )}
+      <button className="link small" aria-expanded={ref} onClick={() => setRef(!ref)}>{ref ? '▾' : '▸'} {t('cond.reference')}</button>
+      {ref && (
+        <div className="cond-ref">
+          {CONDITIONS.map((id) => (
+            <details key={id}>
+              <summary>{name(id)}{active.includes(id) || (id === 'exhaustion' && s.exhaustion.level > 0) ? ' ●' : ''}</summary>
+              <div className="srd-detail">{condText(id)}</div>
+            </details>
+          ))}
         </div>
       )}
 

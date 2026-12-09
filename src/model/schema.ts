@@ -71,11 +71,16 @@ export type StatPath = z.infer<typeof StatPath>;
 export const Modifier = z.object({
   id: z.string(),
   target: StatPath,
-  kind: z.enum(['add', 'set']),
+  /** add — прибавить; set — заменить итог; atLeast — итог не меньше value (Перчатки мощи огра: Сила 19). */
+  kind: z.enum(['add', 'set', 'atLeast']),
   value: z.number(),
   label: z.string(),
   /** id предмета/умения; модификатор действует, только пока источник активен. */
   sourceId: z.string().optional(),
+  /** Для add: итог после прибавки не выше этого (камень Йоун: +2, максимум 20). */
+  max: z.number().optional(),
+  /** Действует, только если нет доспеха (noArmor) или ни доспеха, ни щита (noArmorNoShield). */
+  when: z.enum(['noArmor', 'noArmorNoShield']).optional(),
 });
 export type Modifier = z.infer<typeof Modifier>;
 

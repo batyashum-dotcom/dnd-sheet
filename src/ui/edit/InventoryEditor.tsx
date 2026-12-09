@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { itemFromSrd } from '../../content/srd';
+import { itemFromSrd, type Srd, type SrdItem } from '../../content/srd';
+import { buildMagicItem, magicPlan, needsSetup } from '../../content/srd/magic';
 import { itemKind, newItem, type ItemKind } from '../../model/factory';
-import type { Item } from '../../model/schema';
+import type { Item, Modifier } from '../../model/schema';
 import { deriveSheet } from '../../rules';
 import { CheckField, ItemRow, NumField, Section, SelectField, TextField } from '../fields';
 import { SrdPicker } from '../SrdPicker';
 import { setLocalized, useEditor } from './context';
+import { MagicItemSetup } from './MagicItemSetup';
 
 const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
 const LOCATIONS = ['equipped', 'carried', 'pack', 'stored'] as const;
@@ -27,6 +29,11 @@ export function InventoryEditor() {
       if (it) fn(it as Item);
     });
 
+  const [setup, setSetup] = useState<{ srd: Srd; item: SrdItem } | null>(null);
+  const addMagic = ({ item, modifiers }: { item: Item; modifiers: Modifier[] }) =>
+    mutate((d) => { d.inventory.push(item); d.modifiers.push(...modifiers); },
+      { key: modifiers.length ? 'toast.addedMagic' : 'toast.added', params: { name: loc(item.entry.name), n: modifiers.length } });
+
   const add = (kind: ItemKind) => {
     const it = newItem(c.baseEdition, kind);
     mutate((d) => { d.inventory.push(it); });
@@ -46,14 +53,24 @@ export function InventoryEditor() {
       {picker && (
         <SrdPicker kind="items" edition={c.baseEdition} onClose={() => setPicker(false)}
           onPick={(srd, i) => {
+            if (i.magic) {
+              // Магический предмет: эффекты становятся модификаторами; основу/разновидность спрашиваем.
+              if (needsSetup(magicPlan(srd, i))) { setSetup({ srd, item: i }); setPicker(false); return; }
+              addMagic(buildMagicItem(srd, i, lang));
+              return;
+            }
             const it = itemFromSrd(srd, i, lang);
             mutate((d) => {
               // Повторное добавление обычного предмета — увеличиваем количество.
-              const same = !it.weapon && !it.armor && !i.magic ? d.inventory.find((x) => x.entry.ref?.id === i.id && x.entry.ref.source === srd.source) : undefined;
+              const same = !it.weapon && !it.armor ? d.inventory.find((x) => x.entry.ref?.id === i.id && x.entry.ref.source === srd.source) : undefined;
               if (same) same.quantity += 1;
               else d.inventory.push(it);
             }, { key: 'toast.added', params: { name: loc(i.name) } });
           }} />
+      )}
+      {setup && (
+        <MagicItemSetup srd={setup.srd} item={setup.item} onCancel={() => setSetup(null)}
+          onAdd={(r) => { addMagic(r); setSetup(null); }} />
       )}
       <div className="grid coins">
         {COINS.map((k) => (

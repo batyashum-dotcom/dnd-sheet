@@ -7,7 +7,7 @@ import { encumbrance, type Encumbrance } from './encumbrance';
 import { exhaustionEffects, type ExhaustionEffects } from './exhaustion';
 import { evaluateFormula, FormulaError, type FormulaScope } from './formula';
 import { hitDice, maxHp } from './hp';
-import { compute, part, type Computed, type Part } from './modifiers';
+import { activeModifiers, compute, part, type Computed, type Part } from './modifiers';
 import { spellSlots, type SpellSlots } from './spellcasting';
 
 export const SKILL_ABILITY: Record<Skill, Ability> = {
@@ -147,7 +147,8 @@ export function deriveSheet(c: Character): DerivedSheet {
 
   // Скорость
   const speedFor = (kind: keyof DerivedSheet['speed']): Computed | null => {
-    const base = c.movement[kind];
+    // Скорости нет, но её даёт предмет (Кольцо плавания) — считаем от 0.
+    const base = c.movement[kind] ?? (activeModifiers(c, [`speed.${kind}`]).length ? 0 : undefined);
     if (base === undefined) return null;
     const parts: Part[] = [part('part.baseSpeed', 'Базовая', base)];
     if (ac.strTooLow) parts.push(part('part.heavyArmor', 'Тяжёлый доспех', -10));

@@ -40,8 +40,16 @@ export function isSourceActive(c: Character, sourceId: string | undefined): bool
   return c.features.some((f) => f.id === sourceId) || c.classes.some((cl) => cl.id === sourceId);
 }
 
+/** Выполнено ли условие модификатора (доспех/щит надеты?). */
+export function conditionMet(c: Character, when: Modifier['when']): boolean {
+  if (!when) return true;
+  const worn = c.inventory.filter((i) => i.location === 'equipped' && i.armor);
+  if (worn.some((i) => i.armor!.category !== 'shield')) return false;
+  return when === 'noArmor' || !worn.some((i) => i.armor!.category === 'shield');
+}
+
 export function activeModifiers(c: Character, targets: StatPath[]): Modifier[] {
-  return c.modifiers.filter((m) => targets.includes(m.target) && isSourceActive(c, m.sourceId));
+  return c.modifiers.filter((m) => targets.includes(m.target) && isSourceActive(c, m.sourceId) && conditionMet(c, m.when));
 }
 
 /**
@@ -53,14 +61,28 @@ export function compute(c: Character, baseParts: Part[], targets: StatPath[]): C
   const mods = activeModifiers(c, targets);
   const adds = mods.filter((m) => m.kind === 'add');
   const sets = mods.filter((m) => m.kind === 'set');
-  const parts = [...baseParts, ...adds.map((m) => ({ label: m.label, value: m.value }))];
-  const calculated = parts.reduce((s, p) => s + p.value, 0);
+  const parts = [...baseParts];
+  let total = parts.reduce((s, p) => s + p.value, 0);
+  for (const m of adds) {
+    // Прибавка с потолком: не поднимает итог выше max (но и не снижает).
+    const v = m.max === undefined ? m.value : Math.max(0, Math.min(m.value, m.max - total));
+    parts.push(m.max === undefined || v === m.value ? { label: m.label, value: v } : part('part.capped', m.label, v, { params: { label: m.label, max: m.max } }));
+    total += v;
+  }
+  // «Не меньше»: если итог ниже — поднимаем до значения, разницу показываем отдельной строкой.
+  const floor = mods.filter((m) => m.kind === 'atLeast').reduce<Modifier | undefined>((a, m) => (!a || m.value > a.value ? m : a), undefined);
+  const floored = Boolean(floor && floor.value > total);
+  if (floor && floored) {
+    parts.push(part('part.atLeast', floor.label, floor.value - total, { params: { label: floor.label, value: floor.value } }));
+    total = floor.value;
+  }
+  const calculated = total;
   const lastSet = sets.at(-1);
   return {
     value: lastSet ? lastSet.value : calculated,
     calculated,
     parts: lastSet ? [{ label: lastSet.label, value: lastSet.value }] : parts,
     overridden: Boolean(lastSet),
-    modified: adds.length > 0,
+    modified: adds.length > 0 || floored,
   };
 }

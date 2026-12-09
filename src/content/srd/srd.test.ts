@@ -50,8 +50,9 @@ describe.each([['2014', srd14], ['2024', srd24]] as const)('справочник
     const { CONDITIONS } = await import('../../model/schema');
     for (const id of CONDITIONS) expect(srd.conditions[id]?.text.en, id).toBeTruthy();
     expect(srd.conditions.poisoned!.name.ru).toBe('Отравленный');
-    if (ed === '2014') expect(srd.conditions.poisoned!.text.ru).toMatch(/помех/);
-    else expect(srd.conditions.poisoned!.text.ru).toBeUndefined();
+    // 2014 — перевод SRD, 2024 — наш перевод в ru-manual.json; у всех есть русский текст.
+    for (const id of CONDITIONS) expect(srd.conditions[id]?.text.ru, id).toBeTruthy();
+    expect(srd.conditions.poisoned!.text.ru).toMatch(/помех/);
   });
 
   it('нет заглушек и ASI среди умений', () => {

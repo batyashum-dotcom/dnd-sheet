@@ -326,7 +326,9 @@
   },
   "modKind": {
     "add": "Add",
-    "set": "Set"
+    "set": "Set",
+    "atLeast": "At least",
+    "atLeastShort": "at least {{n}}"
   },
   "recharge": {
     "short": "Short rest",
@@ -365,7 +367,10 @@
     "removed": "Removed: {{name}}",
     "equipped": "Equipped: {{name}}",
     "unequipped": "Unequipped: {{name}}",
-    "charges": "Charges: {{name}}"
+    "charges": "Charges: {{name}}",
+    "addedMagic": "Added: {{name}}. Effects: {{n}}",
+    "attuned": "Attuned: {{name}}",
+    "unattuned": "Attunement ended: {{name}}"
   },
   "snapshots": {
     "title": "Snapshots",
@@ -502,7 +507,8 @@
     "concEnd": "End",
     "concDC": "On damage: Constitution save, DC = 10 or half the damage, whichever is higher{{cap}}.",
     "concCap": " (max 30)",
-    "concBroken": "Being incapacitated ends concentration."
+    "concBroken": "Being incapacitated ends concentration.",
+    "reference": "All conditions reference"
   },
   "rest": {
     "hitDice": "Hit Dice",
@@ -698,7 +704,9 @@
     "weaponDie": "Weapon damage die",
     "versatile": "Two-handed (versatile)",
     "overridden": "Set manually to {{value}}. By the rules it would be {{calculated}}.",
-    "modifiedNote": "Includes your own modifiers — edit them under Modifiers."
+    "modifiedNote": "Includes your own modifiers — edit them under Modifiers.",
+    "capped": "{{label}} (max {{max}})",
+    "atLeast": "{{label}} (at least {{value}})"
   },
   "block": {
     "header": "Basics and classes",
@@ -729,6 +737,26 @@
     "notCounted": "not counted",
     "capacity": "Carrying capacity (Strength {{str}} × 15)",
     "attuned": "Attuned: {{n}}/{{max}}",
-    "tooManyAttuned": "— more than three is not allowed"
+    "tooManyAttuned": "— more than three is not allowed",
+    "attune": "Attune",
+    "unattune": "End attunement",
+    "fxNeedEquip": "works while equipped",
+    "fxNeedAttune": "needs attunement"
+  },
+  "magic": {
+    "base": {
+      "weapon": "Which weapon?",
+      "armor": "Which armor?",
+      "shield": "Shield"
+    },
+    "variant": "Variant",
+    "weaponBonus": "+{{n}} to attack and damage",
+    "description": "Item description",
+    "add": "Add",
+    "cancel": "Cancel"
+  },
+  "modWhen": {
+    "noArmor": "no armor",
+    "noArmorNoShield": "no armor or shield"
   }
 }
