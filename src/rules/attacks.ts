@@ -65,14 +65,50 @@ export function weaponAttacks(
 }
 
 export interface UnarmedStrike {
-  toHit: number;
-  damage: number;
+  ability: Ability;
+  toHit: Computed;
+  /** '1' или '1d6+3' (кость Боевых искусств монаха). */
+  damage: string;
+  damageDie?: string;
+  damageParts: Part[];
   /** 2024: Сл спасброска от захвата и толчка (8 + Сил + БМ). */
   grappleShoveDC?: number;
 }
 
-/** Безоружный удар (владение есть у всех). 1 + Сил дробящего в обеих редакциях. */
-export function unarmedStrike(edition: Edition, strMod: number, pb: number, d20Penalty: number): UnarmedStrike {
-  const base = { toHit: strMod + pb + d20Penalty, damage: Math.max(0, 1 + strMod) };
-  return edition === '2024' ? { ...base, grappleShoveDC: 8 + strMod + pb } : base;
+/** Кость Боевых искусств монаха по уровню класса. */
+export function martialArtsDie(edition: Edition, monkLevel: number): string | undefined {
+  if (monkLevel < 1) return undefined;
+  const dice = edition === '2024' ? [6, 8, 10, 12] : [4, 6, 8, 10];
+  const tier = monkLevel >= 17 ? 3 : monkLevel >= 11 ? 2 : monkLevel >= 5 ? 1 : 0;
+  return `1d${dice[tier]}`;
+}
+
+/**
+ * Безоружный удар (владение есть у всех): 1 + Сил дробящего.
+ * Монах (Боевые искусства): Сил или Лов на выбор (лучшая) и кость вместо 1.
+ */
+export function unarmedStrike(
+  c: Character,
+  edition: Edition,
+  mods: Record<Ability, number>,
+  pb: number,
+  d20Penalty: number,
+  monk?: { level: number; edition: Edition },
+): UnarmedStrike {
+  const die = monk ? martialArtsDie(monk.edition, monk.level) : undefined;
+  const ability: Ability = die && mods.dex > mods.str ? 'dex' : 'str';
+  const mod = mods[ability];
+  const toHit = compute(
+    c,
+    [
+      abilityPart(ability, mod),
+      part('part.proficiency', 'Мастерство', pb),
+      ...(d20Penalty ? [part('part.exhaustion', 'Истощение', d20Penalty)] : []),
+    ],
+    ['attack.all', 'attack.unarmed'],
+  );
+  const damage = die ? `${die}${signed(mod)}` : String(Math.max(0, 1 + mod));
+  const damageParts = die ? [abilityPart(ability, mod)] : [part('part.base', 'Базовое', 1), abilityPart(ability, mod)];
+  const base = { ability, toHit, damage, damageDie: die, damageParts };
+  return edition === '2024' ? { ...base, grappleShoveDC: 8 + mods.str + pb } : base;
 }

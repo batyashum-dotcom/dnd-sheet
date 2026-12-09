@@ -11,7 +11,9 @@ import { InspirationPanel } from './InspirationPanel';
 import { InventoryPanel } from './InventoryPanel';
 import { ProficienciesPanel } from './ProficienciesPanel';
 import { NotesPanel } from './NotesPanel';
-import type { Character } from '../model/schema';
+import type { Character, Resource } from '../model/schema';
+import { missingClassResources, syncClassResources } from '../content/classResources';
+import { newId } from '../model/factory';
 import { downloadJson } from './download';
 import { Editor } from './edit/Editor';
 import { LevelUpWizard } from './LevelUpWizard';
@@ -81,6 +83,16 @@ export function Sheet({ character: c }: { character: Character }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [undo, redo]);
   const s = useMemo(() => deriveSheet(c), [c]);
+  const missingRes = useMemo(() => missingClassResources(c), [c]);
+  // Панель хитов сверху появляется, когда блок хитов прокручен за край экрана.
+  const [vitalsEl, vitalsRef] = useState<HTMLElement | null>(null);
+  const [dockVisible, setDockVisible] = useState(false);
+  useEffect(() => {
+    if (!vitalsEl || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setDockVisible(!e!.isIntersecting && e!.boundingClientRect.top < 0));
+    io.observe(vitalsEl);
+    return () => io.disconnect();
+  }, [vitalsEl]);
   const [hpInput, setHpInput] = useState('');
   // Новый персонаж без классов сразу открывается в редактировании.
   const [editing, setEditing] = useState(() => c.classes.length === 0);
@@ -108,6 +120,7 @@ export function Sheet({ character: c }: { character: Character }) {
         <button onClick={async () => { const f = await exportFile([c.id]); downloadJson(f.name, f.json); }}>
           {t('list.export')}
         </button>
+        <HeaderTools />
       </nav>
       <header className="frame head">
         <div className="head-main">
@@ -137,10 +150,7 @@ export function Sheet({ character: c }: { character: Character }) {
           <XpLine c={c} />
         </div>
         </div>
-        <div className="head-tools">
-          <HeaderTools />
-          {!editing && <EditBlockButton block="header" onEdit={setBlock} />}
-        </div>
+        {!editing && <EditBlockButton block="header" onEdit={setBlock} />}
       </header>
 
       {error && <p className="frame note error" role="alert">{error}</p>}
@@ -155,7 +165,23 @@ export function Sheet({ character: c }: { character: Character }) {
       <UndoToast />
 
       {editing ? <Editor /> : <>
-      <section className="frame vitals">
+      {!editing && dockVisible && (
+        <div className="hp-dock" role="region" aria-label={t('sheet.quickBar')}>
+          <div className="hp-dock-row">
+            <span className="hp-dock-stat"><small>{t('sheet.hp')}</small> <b>{s.hp.current}/{s.hp.max.value}</b>{s.hp.temp > 0 && <small> +{s.hp.temp}</small>}</span>
+            <span className="hp-dock-stat"><small>{t('sheet.ac')}</small> <b>{s.armorClass.value}</b></span>
+            <input inputMode="numeric" value={hpInput} onChange={(e) => setHpInput(e.target.value)} placeholder="0" aria-label={t('sheet.hp')} />
+            <button onClick={() => applyHp('damage')}>{t('sheet.damage')}</button>
+            <button onClick={() => applyHp('heal')}>{t('sheet.heal')}</button>
+          </div>
+          <nav className="hp-dock-nav" aria-label={t('sheet.jumpTo')}>
+            {([['sec-top', 'sheet.toTop'], ['sec-combat', 'sheet.attacks'], ['sec-spells', 'sheet.spells'], ['sec-inventory', 'sheet.inventory'], ['sec-features', 'sheet.features'], ['sec-notes', 'notes.title']] as const).map(([id, key]) => (
+              <button key={id} onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{t(key)}</button>
+            ))}
+          </nav>
+        </div>
+      )}
+      <section className="frame vitals" id="sec-top" ref={vitalsRef}>
         <EditBlockButton block="vitals" onEdit={setBlock} />
         <div className="box"><label>{t('sheet.ac')}</label><Stat c={s.armorClass} title={t('sheet.ac')} /></div>
         <div className="box"><label>{t('sheet.initiative')}</label><Stat c={s.initiative} sign title={t('sheet.initiative')} /></div>
@@ -243,7 +269,7 @@ export function Sheet({ character: c }: { character: Character }) {
           <p className="passive">{t('sheet.passivePerception')}: <Stat c={s.passive.perception} title={t('sheet.passivePerception')} /></p>
         </section>
 
-        <section className="frame">
+        <section className="frame combat" id="sec-combat">
           <div className="section-head"><h2>{t('sheet.attacks')}</h2><EditBlockButton block="attacks" onEdit={setBlock} /></div>
           {s.attacks.length === 0 && <p className="muted small">{t('sheet.noAttacks')}</p>}
           <ul className="list">
@@ -260,6 +286,16 @@ export function Sheet({ character: c }: { character: Character }) {
                 {c.inventory.find((i) => i.id === a.itemId)?.note && <span className="entry-note">{c.inventory.find((i) => i.id === a.itemId)!.note}</span>}
               </li>
             ))}
+            <li>
+              {t('sheet.unarmed')} <Stat c={s.unarmed.toHit} sign title={`${t('sheet.unarmed')}: ${t('part.toHit')}`} />{' '}
+              <Explain className="dmg" display={`${s.unarmed.damage} ${localizeDamageType('bludgeoning', lang)}`} title={`${t('sheet.unarmed')}: ${t('part.damage')}`}
+                rows={[
+                  ...(s.unarmed.damageDie ? [{ label: t('part.martialArts'), value: s.unarmed.damageDie }] : []),
+                  ...s.unarmed.damageParts.map((p, i) => ({ label: partLabel(p), value: i === 0 && !s.unarmed.damageDie ? String(p.value) : signed(p.value) })),
+                ]}
+                total={s.unarmed.damage} />
+              {s.unarmed.grappleShoveDC !== undefined && <span className="muted small"> · {t('sheet.grappleShoveDC', { dc: s.unarmed.grappleShoveDC })}</span>}
+            </li>
           </ul>
 
           <div className="section-head"><h2>{t('sheet.spellcasting')}</h2><EditBlockButton block="spellcasting" onEdit={setBlock} /></div>
@@ -291,7 +327,14 @@ export function Sheet({ character: c }: { character: Character }) {
           </ul>
 
           <div className="section-head"><h2>{t('sheet.resources')}</h2><EditBlockButton block="resources" onEdit={setBlock} /></div>
-          {s.resources.length === 0 && <p className="muted small">{t('sheet.noResources')}</p>}
+          {s.resources.length === 0 && missingRes === 0 && <p className="muted small">{t('sheet.noResources')}</p>}
+          {missingRes > 0 && (
+            <p className="small">
+              <button onClick={() => mutate((d) => { syncClassResources(d.resources as Resource[], d as Character, newId); }, { key: 'toast.classResources', params: { n: missingRes } })}>
+                + {t('edit.addClassResources', { n: missingRes })}
+              </button>
+            </p>
+          )}
           <ul className="list">
             {s.resources.map((r) => (
               <li key={r.id}>

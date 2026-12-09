@@ -48,7 +48,10 @@ export function HeaderTools() {
   const [open, setOpen] = useState(false);
   return (
     <div className="header-tools">
-      <button className="lang" onClick={() => set({ lang: lang === 'ru' ? 'en' : 'ru' })}>{t('sheet.language')}</button>
+      <button className="lang" onClick={() => set({ lang: lang === 'ru' ? 'en' : 'ru' })}
+        aria-label={t('settings.switchLang')} title={t('settings.switchLang')}>
+        <b>{lang === 'ru' ? 'RU' : 'EN'}</b><span className="lang-other">/{lang === 'ru' ? 'EN' : 'RU'}</span>
+      </button>
       <button className="lang" onClick={() => setOpen(true)} aria-label={t('settings.open')} title={t('settings.open')}>⚙</button>
       {open && (
         <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}

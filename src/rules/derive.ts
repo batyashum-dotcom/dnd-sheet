@@ -1,4 +1,4 @@
-import { ABILITIES, SKILLS, type Ability, type Character, type Skill } from '../model/schema';
+import { ABILITIES, SKILLS, type Ability, type Character, type Edition, type Skill } from '../model/schema';
 import { armorClass, type ArmorClassResult } from './armor';
 import { unarmedStrike, weaponAttacks, type UnarmedStrike, type WeaponAttack } from './attacks';
 import { abilityModifier, abilityPart, proficiencyBonus, ruleEdition, totalLevel } from './core';
@@ -87,6 +87,12 @@ export function formulaScope(c: Character): FormulaScope {
     },
     classLevel: (key) => c.classes.filter((cl) => cl.id === key || cl.entry.ref?.id === key.toLowerCase() || cl.entry.name.en?.toLowerCase() === key.toLowerCase()).reduce((n, cl) => n + cl.level, 0),
   };
+}
+
+/** Уровень монаха и редакция класса — для Боевых искусств. */
+function monkOf(c: Character): { level: number; edition: Edition } | undefined {
+  const m = c.classes.find((cl) => cl.entry.ref?.id === 'monk' || cl.entry.name.en?.toLowerCase() === 'monk');
+  return m ? { level: m.level, edition: m.entry.edition } : undefined;
 }
 
 export function deriveSheet(c: Character): DerivedSheet {
@@ -252,7 +258,7 @@ function derive(c: Character): DerivedSheet {
     spellcasting,
     slots: spellSlots(c),
     attacks: weaponAttacks(c, mods, pb, ex.d20Penalty),
-    unarmed: unarmedStrike(ruleEdition(c, 'unarmedStrike'), mods.str, pb, ex.d20Penalty),
+    unarmed: unarmedStrike(c, ruleEdition(c, 'unarmedStrike'), mods, pb, ex.d20Penalty, monkOf(c)),
     encumbrance: enc,
     resources,
     concentrationDC: (damage) => {

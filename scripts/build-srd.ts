@@ -388,6 +388,17 @@ function ruLayer(ed: Ed, core: { features: Json[]; spells: Json[]; items: Json[]
       }
     }
   }
+  // Наш словарь названий (по английскому) — там, где у 5e-bits русского названия нет.
+  const dict: Record<string, string> = { ...(manual.originNames ?? {}), ...(manual.names ?? {}) };
+  for (const [kind, list] of [['features', core.features], ['subclasses', core.subclasses], ['spells', core.spells], ['items', core.items]] as const) {
+    for (const e of list as { id: string; name: string }[]) {
+      const ru = dict[e.name];
+      if (!ru || layer[kind][e.id]?.name) continue;
+      layer[kind][e.id] = { ...(layer[kind][e.id] ?? {}), name: ru };
+    }
+  }
+  for (const [id, en] of Object.entries(o.profNames as Record<string, string>)) if (!origin.profNames[id] && dict[en]) origin.profNames[id] = dict[en];
+  for (const [id, en] of Object.entries(o.languages as Record<string, string>)) if (!origin.languages[id] && dict[en]) origin.languages[id] = dict[en];
   return layer;
 }
 

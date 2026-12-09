@@ -76,8 +76,10 @@ describe('происхождение 2014', () => {
     expect(() => Character.parse(c)).not.toThrow();
     const s = deriveSheet(c);
     expect(s.abilities.con.value).toBe(15);
-    // 10 (кость) + 2 (Тел.) + 1 (дварфийская живучесть — в данных не автоматизирована: только умение)
-    expect(s.hp.max.value).toBe(12);
+    // 10 (кость) + 2 (Тел.) + 1 (дварфийская живучесть)
+    expect(s.hp.max.value).toBe(13);
+    expect(s.hp.max.parts.map((p) => p.key)).toContain('part.dwarvenToughness');
+    expect(c.resources.map((r) => r.name.ru)).toEqual(['Второе дыхание']);
     expect(c.hp.current).toBe(s.hp.max.value);
     expect([...c.proficiencies.saves].sort()).toEqual(['con', 'str']);
     expect(Object.keys(c.proficiencies.skills).sort()).toEqual(['athletics', 'insight', 'perception', 'religion']);
@@ -99,6 +101,7 @@ describe('происхождение 2014', () => {
     expect(c.classes[0]).toMatchObject({ level: 3, subclass: { ref: { id: 'champion' } } });
     expect(c.features.some((f) => f.entry.name.en === 'Improved Critical')).toBe(true);
     expect(deriveSheet(c).hp.max.value).toBe(10 + 1 + 2 * (6 + 1)); // Тел. 13 → +1
+    expect(c.resources.map((r) => r.name.en)).toEqual(['Second Wind', 'Action Surge']);
   });
 
   it('снятые галочки: умение не добавляется', () => {
@@ -144,7 +147,7 @@ describe('происхождение 2024', () => {
     const c = buildCharacter(d, srd24, 'ru');
     expect(c.info.size).toBe('small');
     expect(c.proficiencies.skills).toMatchObject({ stealth: 1, arcana: 1, history: 1 });
-    expect(c.features.filter((f) => f.origin === 'feat').map((f) => f.entry.name.ru)).toEqual(['Посвящённый в магию (Wizard)', 'Бдительный']);
+    expect(c.features.filter((f) => f.origin === 'feat').map((f) => f.entry.name.ru)).toEqual(['Посвящённый в магию (Волшебник)', 'Бдительный']);
     expect(c.proficiencies.languages).toEqual(['Общий', 'Эльфийский', 'Дварфийский']);
     expect(deriveSheet(c).abilities.int.value).toBe(14);
   });

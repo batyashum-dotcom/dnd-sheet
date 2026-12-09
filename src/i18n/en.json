@@ -65,12 +65,18 @@
     "cantrips": "Cantrips",
     "inventory": "Inventory",
     "money": "Money",
-    "noAttacks": "No weapon in hand. Equip one in the inventory.",
+    "noAttacks": "No weapon in hand — equip one in the inventory.",
     "noResources": "No resources.",
     "save": "Saving throw",
     "atLevel": "lvl {{level}}",
     "hitDice": "Hit dice",
-    "hitDiceHint": "Left / total. Spent on a short rest, regained on a long rest."
+    "hitDiceHint": "Left / total. Spent on a short rest, regained on a long rest.",
+    "unarmed": "Unarmed Strike",
+    "grappleShoveDC": "Grapple/Shove DC {{dc}}",
+    "quickBar": "Quick bar",
+    "jumpTo": "Jump to section",
+    "toTop": "↑ Top",
+    "lb": "lb"
   },
   "list": {
     "title": "Characters",
@@ -216,7 +222,8 @@
     "featLevel": "Level",
     "note": "Comment",
     "spellNotePh": "Notes: “cast through the dagger”, “advantage vs undead”…",
-    "itemNotePh": "Notes: crit on 19–20, +1d4 fire, aura of silence 3/day…"
+    "itemNotePh": "Notes: crit on 19–20, +1d4 fire, aura of silence 3/day…",
+    "addClassResources": "Class resources ({{n}})"
   },
   "size": {
     "tiny": "Tiny",
@@ -404,7 +411,8 @@
     "noteAdded": "Note added",
     "noteSaved": "Note saved: {{name}}",
     "inspirationGained": "Inspiration gained (now {{n}})",
-    "inspirationUsed": "Inspiration used ({{n}} left)"
+    "inspirationUsed": "Inspiration used ({{n}} left)",
+    "classResources": "Class resources added: {{n}}"
   },
   "snapshots": {
     "title": "Snapshots",
@@ -592,7 +600,8 @@
     },
     "progressionHint": "XP shows an experience counter and a hint when you can level up. Milestones hide XP: the DM decides when you level.",
     "units": "Distances and speed are always in feet, as in the books.",
-    "done": "Done"
+    "done": "Done",
+    "switchLang": "Interface language: English. Click to switch to Russian"
   },
   "xp": {
     "label": "XP",
@@ -743,7 +752,9 @@
     "capped": "{{label}} (max {{max}})",
     "atLeast": "{{label}} (at least {{value}})",
     "formula": "{{label}} ({{formula}})",
-    "formulaError": "{{label}}: formula error “{{formula}}”"
+    "formulaError": "{{label}}: formula error “{{formula}}”",
+    "martialArts": "Martial Arts",
+    "dwarvenToughness": "Dwarven Toughness (+1 per level)"
   },
   "block": {
     "header": "Basics and classes",

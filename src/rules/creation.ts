@@ -213,6 +213,12 @@ export function speciesName(sp: SrdSpecies, sub: SrdSubspecies | undefined): Loc
 }
 
 /** Собрать персонажа из черновика. Без справочника — только то, что ввёл игрок. */
+/** Пометка черты предыстории («Wizard») по-русски: название класса из каталога. */
+export function featNoteRu(note: string): string {
+  const def = Object.values(CLASS_CATALOG).flat().find((d) => d.name.en?.toLowerCase() === note.toLowerCase());
+  return def?.name.ru ?? note;
+}
+
 export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru' | 'en'): Character {
   const sameEdition = srd && srd.edition === d.edition ? srd : undefined;
   const o = sameEdition?.origins;
@@ -308,7 +314,8 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
       const f = o.feats.find((e) => e.id === fid);
       if (!f) continue;
       const note = fid === bg?.feat && bg.featNote ? bg.featNote : undefined;
-      const name: Localized = note ? { en: `${f.name.en} (${note})`, ...(f.name.ru ? { ru: `${f.name.ru} (${note})` } : {}) } : f.name;
+      const noteRu = note ? featNoteRu(note) : undefined;
+      const name: Localized = note ? { en: `${f.name.en} (${note})`, ...(f.name.ru ? { ru: `${f.name.ru} (${noteRu})` } : {}) } : f.name;
       x.features.push(feature(originRef.feat(fid), name, 'feat'));
     }
 

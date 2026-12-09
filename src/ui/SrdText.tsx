@@ -57,8 +57,24 @@ export function useSrdRecord<K extends SrdKind>(entry: Entry, kind: K):
   return { srd, record };
 }
 
+/**
+ * Название записи на языке интерфейса. Персонажи, созданные до перевода справочника,
+ * хранят только английское название — тогда берём русское из справочника по ссылке.
+ */
+export function useEntryLabel(entry: Entry, kind: SrdKind): string {
+  const { i18n } = useTranslation();
+  const lang = i18n.language as 'ru' | 'en';
+  const { record } = useSrdRecord(entry, kind);
+  const own = entry.name[lang];
+  if (own) return own;
+  const fromSrd = (record as { name?: Localized } | undefined)?.name?.[lang];
+  // У предметов имя может быть составным («Длинный меч +1»): справочное берём, только если английские совпадают.
+  if (fromSrd && (!entry.name.en || entry.name.en === (record as { name?: Localized }).name?.en)) return fromSrd;
+  return entry.name.en ?? entry.name.ru ?? '';
+}
+
 /** Описание: из справочника или текст, введённый игроком. */
-export function EntryText({ entry, kind }: { entry: Entry; kind: SrdKind }) {
+export function EntryText({ entry, kind, noNote }: { entry: Entry; kind: SrdKind; noNote?: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'ru' | 'en';
   const { record } = useSrdRecord(entry, kind);
@@ -66,7 +82,7 @@ export function EntryText({ entry, kind }: { entry: Entry; kind: SrdKind }) {
   const text = entry.text ? loc(entry.text) : record?.text ? loc(record.text) : '';
   if (!text && entry.ref && !record) return <p className="muted small">{t('srd.loading')}</p>;
   if (!text) return null;
-  const notTranslated = lang === 'ru' && !entry.text?.ru && record?.text && !record.text.ru;
+  const notTranslated = !noNote && lang === 'ru' && !entry.text?.ru && record?.text && !record.text.ru;
   return (
     <>
       {notTranslated && <p className="muted small">{t('srd.notTranslated')}</p>}

@@ -5,7 +5,7 @@ import { classFeaturesAt, type Srd, type SrdFeature } from '../content/srd';
 import { ABILITIES, SKILLS, type Ability, type CharacterClass, type Edition, type Localized, type Size, type Skill } from '../model/schema';
 import {
   POINT_BUY_BUDGET, POINT_BUY_COST, STANDARD_ARRAY, abilitiesComplete, abilityModifier, backgroundAbilities, backgroundOf,
-  buildCharacter, canRaise, classSkillOptions, deriveSheet, emptyScores, finalScores, fixedSkills, missingChoices,
+  buildCharacter, canRaise, classSkillOptions, featNoteRu, deriveSheet, emptyScores, finalScores, fixedSkills, missingChoices,
   newDraft, originBonuses, originChoices, originTraitIds, pointBuySpent, speciesOf, subspeciesOf, unusedStandard,
   type AbilityMethod, type ChoiceSlot, type CreationDraft,
 } from '../rules';
@@ -272,7 +272,7 @@ function ClassStep({ d, patch, srd, def, loc }: {
 function OriginStep({ d, patch, srd, loc }: {
   d: CreationDraft; patch: Patch; srd?: Srd; loc: (l?: Localized) => string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   if (!srd) return <p className="muted">{t('srd.loading')}</p>;
   const o = srd.origins;
   const sp = speciesOf(d, srd);
@@ -385,7 +385,7 @@ function OriginStep({ d, patch, srd, loc }: {
               {bg.abilities && <li>{t('create.bgAbilities')} <span className="stat">{bg.abilities.map((a) => t(`abbr.${a}`)).join(', ')}</span></li>}
             </ul>
             {feat && (
-              <details><summary>{t('create.originFeat')}: {loc(feat.name)}{bg.featNote ? ` (${bg.featNote})` : ''}</summary><SrdText text={loc(feat.text)} /></details>
+              <details><summary>{t('create.originFeat')}: {loc(feat.name)}{bg.featNote ? ` (${i18n.language === 'ru' ? featNoteRu(bg.featNote) : bg.featNote})` : ''}</summary><SrdText text={loc(feat.text)} /></details>
             )}
             {bg.feature && (
               <details><summary>{loc(bg.feature.name)}</summary><SrdText text={loc(bg.feature.text)} /></details>

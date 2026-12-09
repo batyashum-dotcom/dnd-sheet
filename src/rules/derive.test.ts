@@ -117,7 +117,8 @@ describe('атаки', () => {
     expect(s.attacks[1]!.toHit.value).toBe(7);
   });
   it('безоружный удар: в 2024 есть Сл захвата/толчка', () => {
-    expect(s.unarmed).toEqual({ toHit: 3, damage: 1, grappleShoveDC: 11 });
+    expect(s.unarmed).toMatchObject({ damage: '1', grappleShoveDC: 11 });
+    expect(s.unarmed.toHit.value).toBe(3);
     expect(deriveSheet({ ...c, baseEdition: '2014' }).unarmed.grappleShoveDC).toBeUndefined();
   });
 });

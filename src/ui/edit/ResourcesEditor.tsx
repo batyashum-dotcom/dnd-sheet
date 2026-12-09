@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { newResource } from '../../model/factory';
-import { Recharge, type Resource } from '../../model/schema';
+import { missingClassResources, syncClassResources } from '../../content/classResources';
+import { newId, newResource } from '../../model/factory';
+import { Recharge, type Character, type Resource } from '../../model/schema';
 import { deriveSheet } from '../../rules';
 import { ItemRow, Section, SelectField, TextField } from '../fields';
 import { setLocalized, useEditor } from './context';
@@ -8,6 +9,7 @@ import { setLocalized, useEditor } from './context';
 export function ResourcesEditor() {
   const { c, mutate, t, lang, loc } = useEditor();
   const s = useMemo(() => deriveSheet(c), [c]);
+  const missing = useMemo(() => missingClassResources(c), [c]);
   const edit = (id: string, fn: (r: Resource) => void) =>
     mutate((d) => {
       const r = d.resources.find((x) => x.id === id);
@@ -16,7 +18,11 @@ export function ResourcesEditor() {
 
   return (
     <Section title={t('sheet.resources')}
-      actions={<button onClick={() => mutate((d) => { d.resources.push(newResource()); })}>+ {t('edit.addResource')}</button>}>
+      actions={<>
+        {missing > 0 && <button onClick={() => mutate((d) => { syncClassResources(d.resources as Resource[], d as Character, newId); }, { key: 'toast.classResources', params: { n: missing } })}>
+          + {t('edit.addClassResources', { n: missing })}</button>}
+        <button onClick={() => mutate((d) => { d.resources.push(newResource()); })}>+ {t('edit.addResource')}</button>
+      </>}>
       <p className="muted small">{t('edit.formulaHint')}</p>
       {c.resources.map((r) => {
         const result = s.resources.find((x) => x.id === r.id);

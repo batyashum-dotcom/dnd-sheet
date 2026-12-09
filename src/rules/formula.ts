@@ -1,7 +1,7 @@
 /**
  * Безопасный вычислитель формул ресурсов (без eval).
  * Грамматика: числа, + - * /, скобки, унарный минус,
- * переменные (PB, LEVEL, STR_MOD…), функции min/max/floor/ceil и LEVEL(classKey).
+ * переменные (PB, LEVEL, STR_MOD…), функции min/max/floor/ceil/step и LEVEL(classKey).
  * Деление целочисленное с округлением вниз, как принято в D&D.
  */
 
@@ -40,6 +40,13 @@ const FUNCS: Record<string, (args: number[]) => number> = {
   max: (a) => Math.max(...a),
   floor: (a) => Math.floor(a[0] ?? 0),
   ceil: (a) => Math.ceil(a[0] ?? 0),
+  /** step(уровень, ур1, знач1, ур2, знач2, …) — значение последнего порога ≤ уровня (0, если ни одного). */
+  step: (a) => {
+    const [x = 0, ...pairs] = a;
+    let v = 0;
+    for (let i = 0; i + 1 < pairs.length; i += 2) if (x >= pairs[i]!) v = pairs[i + 1]!;
+    return v;
+  },
 };
 
 export function evaluateFormula(src: string, scope: FormulaScope): number {

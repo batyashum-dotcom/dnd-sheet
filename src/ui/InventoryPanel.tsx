@@ -47,7 +47,7 @@ export function InventoryPanel({ c, s, onEdit }: { c: Character; s: DerivedSheet
     }, { key: 'toast.charges', params: { name: loc(it.entry.name) } });
 
   return (
-    <section className="frame inventory-panel" aria-labelledby="inv-title">
+    <section className="frame inventory-panel" id="sec-inventory" aria-labelledby="inv-title">
       <div className="section-head">
         <h2 id="inv-title">{t('sheet.inventory')}</h2>
         <EditBlockButton block="inventory" onEdit={onEdit} />
@@ -99,7 +99,7 @@ export function InventoryPanel({ c, s, onEdit }: { c: Character; s: DerivedSheet
                           <button onClick={() => setCharges(it, it.charges!.used - 1)} disabled={it.charges.used <= 0} aria-label={`${t('inv.charges')} +1`}>+</button>
                         </span>
                       )}
-                      <span className="muted small inv-weight">{it.weight ? `${fmt(it.weight * it.quantity)} lb` : ''}</span>
+                      <span className="muted small inv-weight">{it.weight ? `${fmt(it.weight * it.quantity)} ${t('sheet.lb')}` : ''}</span>
                       {(it.armor || it.weapon || fx.length > 0 || it.requiresAttunement) && (
                         <button className="small inv-equip" onClick={() => toggleEquip(it)} aria-pressed={it.location === 'equipped'}>
                           {t(it.location === 'equipped' ? 'inv.unequip' : 'inv.equip')}
@@ -130,15 +130,15 @@ export function InventoryPanel({ c, s, onEdit }: { c: Character; s: DerivedSheet
 
       <p className="small inv-foot">
         {t('sheet.carried')}:{' '}
-        <Explain display={`${fmt(enc.carried)} / ${fmt(enc.capacity)} lb`} title={t('sheet.carried')}
+        <Explain display={`${fmt(enc.carried)} / ${fmt(enc.capacity)} ${t('sheet.lb')}`} title={t('sheet.carried')}
           className={enc.overCapacity ? 'stat warn' : 'stat'}
           rows={[
-            ...(['equipped', 'carried', 'pack'] as const).filter((l) => groupWeight(l)).map((l) => ({ label: t(`location.${l}`), value: `${fmt(groupWeight(l))} lb` })),
-            ...(c.settings.coinWeight && coinsWeight(c) ? [{ label: t('inv.coins'), value: `${fmt(coinsWeight(c))} lb` }] : []),
-            ...(groupWeight('stored') ? [{ label: `${t('location.stored')} (${t('inv.notCounted')})`, value: `${fmt(groupWeight('stored'))} lb`, muted: true }] : []),
-            { label: t('inv.capacity', { str: s.abilities.str.value }), value: `${fmt(enc.capacity)} lb` },
+            ...(['equipped', 'carried', 'pack'] as const).filter((l) => groupWeight(l)).map((l) => ({ label: t(`location.${l}`), value: `${fmt(groupWeight(l))} ${t('sheet.lb')}` })),
+            ...(c.settings.coinWeight && coinsWeight(c) ? [{ label: t('inv.coins'), value: `${fmt(coinsWeight(c))} ${t('sheet.lb')}` }] : []),
+            ...(groupWeight('stored') ? [{ label: `${t('location.stored')} (${t('inv.notCounted')})`, value: `${fmt(groupWeight('stored'))} ${t('sheet.lb')}`, muted: true }] : []),
+            { label: t('inv.capacity', { str: s.abilities.str.value }), value: `${fmt(enc.capacity)} ${t('sheet.lb')}` },
           ]}
-          total={`${fmt(enc.carried)} lb`} />
+          total={`${fmt(enc.carried)} ${t('sheet.lb')}`} />
         {' · '}{t('inv.attuned', { n: attuned, max: ATTUNE_MAX })}
         {attuned > ATTUNE_MAX && <span className="warn"> {t('inv.tooManyAttuned')}</span>}
       </p>

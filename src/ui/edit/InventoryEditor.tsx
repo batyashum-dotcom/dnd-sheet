@@ -79,7 +79,7 @@ export function InventoryEditor() {
         ))}
       </div>
       <p className="muted small">
-        {t('sheet.carried')}: {s.encumbrance.carried} / {s.encumbrance.capacity} lb
+        {t('sheet.carried')}: {s.encumbrance.carried} / {s.encumbrance.capacity} {t('sheet.lb')}
         {s.encumbrance.overCapacity && <strong className="warn"> · {t('edit.overCapacity')}</strong>}
       </p>
 

@@ -1,3 +1,4 @@
+import { syncClassResources } from '../content/classResources';
 import { produce } from 'immer';
 import { CLASS_CATALOG, classDefFor, contentSource, type ClassDef, type ClassKey } from '../content/classes';
 import { classFeaturesAt, featureFromSrd, subclassFeaturesUpTo, type Srd, type SrdFeature } from '../content/srd';
@@ -264,6 +265,9 @@ export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | '
         });
       }
     }
+
+    // Ресурсы классов (Ярость, Второе дыхание…) — добавляются и обновляются сами.
+    syncClassResources(d.resources, d as Character, newId);
 
     if (choice.addProficiencies && p.gains) {
       const armor = new Set(d.proficiencies.armor);

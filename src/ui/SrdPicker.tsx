@@ -66,9 +66,9 @@ export function SrdPicker<K extends SrdKind>({ kind, edition: initial, classKey,
       return `${loc(clsName)} ${f.level}${sub ? ` · ${loc(sub)}` : ''}`;
     }
     const i = r as SrdItem;
-    if (i.weapon) return `${i.weapon.damage}${i.weapon.versatileDamage ? `/${i.weapon.versatileDamage}` : ''} ${loc(srd?.damageTypes[i.weapon.damageType])} · ${i.weight} lb`;
-    if (i.armor) return `${i.armor.category === 'shield' ? '+' : t('sheet.ac') + ' '}${i.armor.baseAC} · ${t(`armor.${i.armor.category}`)} · ${i.weight} lb`;
-    return [i.rarity, i.attunement ? t('edit.requiresAttunement') : '', i.weight ? `${i.weight} lb` : '', i.costGp !== undefined ? `${i.costGp} gp` : ''].filter(Boolean).join(' · ');
+    if (i.weapon) return `${i.weapon.damage}${i.weapon.versatileDamage ? `/${i.weapon.versatileDamage}` : ''} ${loc(srd?.damageTypes[i.weapon.damageType])} · ${i.weight} ${t('sheet.lb')}`;
+    if (i.armor) return `${i.armor.category === 'shield' ? '+' : t('sheet.ac') + ' '}${i.armor.baseAC} · ${t(`armor.${i.armor.category}`)} · ${i.weight} ${t('sheet.lb')}`;
+    return [i.rarity, i.attunement ? t('edit.requiresAttunement') : '', i.weight ? `${i.weight} ${t('sheet.lb')}` : '', i.costGp !== undefined ? `${i.costGp} ${t('coin.gp')}` : ''].filter(Boolean).join(' · ');
   };
 
   return (

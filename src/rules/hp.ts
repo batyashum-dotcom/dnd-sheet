@@ -8,6 +8,12 @@ export const averageHitDie = (die: number): number => die / 2 + 1;
  * далее записанные броски или среднее; + мод. Тел. за каждый уровень
  * (каждый уровень даёт минимум 1 хит).
  */
+const TOUGHNESS_NAMES = ['dwarven toughness', 'дварфийская живучесть', 'дварфийская стойкость'];
+function hasDwarvenToughness(c: Character): boolean {
+  return c.features.some((f) => f.entry.ref?.id === 'trait:dwarven-toughness'
+    || [f.entry.name.en, f.entry.name.ru].some((n) => n && TOUGHNESS_NAMES.includes(n.trim().toLowerCase())));
+}
+
 export function maxHp(c: Character, conMod: number, halved: boolean): Computed {
   if (c.hp.maxOverride !== undefined) {
     const v = halved ? Math.floor(c.hp.maxOverride / 2) : c.hp.maxOverride;
@@ -32,6 +38,8 @@ export function maxHp(c: Character, conMod: number, halved: boolean): Computed {
   const diceSum = parts.reduce((s, p) => s + p.value, 0);
   // Тел. за каждый уровень (каждый уровень даёт минимум 1 хит — тогда слагаемое меньше).
   if (levels) parts.push(part('part.conPerLevel', 'Тел за уровни', total - diceSum, { params: { mod: conMod >= 0 ? `+${conMod}` : `−${-conMod}`, levels } }));
+  // Дварфийская живучесть (холмовой дварф 2014, дварф 2024): +1 хит за каждый уровень персонажа.
+  if (levels && hasDwarvenToughness(c)) parts.push(part('part.dwarvenToughness', 'Дварфийская живучесть', levels));
   const r = compute(c, parts, ['hp.max']);
   if (halved) {
     const half = Math.floor(r.value / 2);

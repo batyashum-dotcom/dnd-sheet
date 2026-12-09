@@ -3,7 +3,7 @@ import type { Character, Feature, Localized, SpellEntry } from '../model/schema'
 
 type FeatureGroup = 'class' | 'species' | 'background' | 'feat' | 'dm' | 'other';
 import { SpellFacts } from './SrdPicker';
-import { EntryText, useSrdRecord } from './SrdText';
+import { EntryText, useEntryLabel, useSrdRecord } from './SrdText';
 import { useSheet } from './store';
 import { EditBlockButton, type Block } from './edit/BlockEditor';
 
@@ -41,7 +41,7 @@ export function SheetLists({ c, onEdit }: { c: Character; onEdit: (b: Block) => 
 
   return (
     <div className="cols">
-      <section className="frame features-panel">
+      <section className="frame features-panel" id="sec-features">
         <div className="section-head"><h2>{t('sheet.features')}</h2><EditBlockButton block="features" onEdit={onEdit} /></div>
         {c.features.length === 0 && legacyAsi.length === 0 ? <p className="muted">{t('sheet.noFeatures')}</p> : groups.map((g) => (
           <div key={g.key} className="feature-group">
@@ -58,7 +58,7 @@ export function SheetLists({ c, onEdit }: { c: Character; onEdit: (b: Block) => 
           </div>
         ))}
       </section>
-      <section className="frame">
+      <section className="frame" id="sec-spells">
         <div className="section-head"><h2>{t('sheet.spells')}</h2><EditBlockButton block="spells" onEdit={onEdit} /></div>
         {c.spells.length === 0 ? <p className="muted">{t('sheet.noSpells')}</p> : (
           [...byLevel.keys()].sort((a, b) => a - b).map((lvl) => (
@@ -75,7 +75,8 @@ export function SheetLists({ c, onEdit }: { c: Character; onEdit: (b: Block) => 
   );
 }
 
-function FeatureRow({ f, label, sub }: { f: Feature; label: string; sub: string }) {
+function FeatureRow({ f, label: stored, sub }: { f: Feature; label: string; sub: string }) {
+  const label = useEntryLabel(f.entry, 'features') || stored;
   return (
     <li>
       <details>
@@ -86,7 +87,8 @@ function FeatureRow({ f, label, sub }: { f: Feature; label: string; sub: string 
   );
 }
 
-function SpellRow({ s, label }: { s: SpellEntry; label: string }) {
+function SpellRow({ s, label: stored }: { s: SpellEntry; label: string }) {
+  const label = useEntryLabel(s.entry, 'spells') || stored;
   const { t } = useTranslation();
   const mutate = useSheet((x) => x.mutate);
   const { record } = useSrdRecord(s.entry, 'spells');
@@ -108,7 +110,7 @@ function SpellRow({ s, label }: { s: SpellEntry; label: string }) {
         </summary>
         {record && <SpellFacts s={record} />}
         <EntryText entry={s.entry} kind="spells" />
-        {record?.higher && <><p><strong>{t('srd.higher')}</strong></p><EntryText entry={{ ...s.entry, text: record.higher }} kind="spells" /></>}
+        {record?.higher && <><p><strong>{t('srd.higher')}</strong></p><EntryText entry={{ ...s.entry, text: record.higher }} kind="spells" noNote /></>}
       </details>
     </li>
   );

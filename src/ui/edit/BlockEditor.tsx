@@ -47,7 +47,6 @@ export function BlockEditor({ block, onClose }: { block: Block; onClose: () => v
           <button className="primary" onClick={onClose}>{t('edit.done')}</button>
         </div>
         {editors.map((E, i) => <E key={i} />)}
-        <div className="row"><span className="grow" /><button className="primary" onClick={onClose}>{t('edit.done')}</button></div>
       </div>
     </div>
   );

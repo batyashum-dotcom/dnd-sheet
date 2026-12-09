@@ -305,7 +305,7 @@ a.button.primary { color: var(--paper); border-color: var(--accent); }
 .create-wizard header.head { display: block; }
 .create-wizard header.head .row { align-items: center; margin: 0; }
 .create-wizard { grid-template-columns: minmax(0, 1fr); }
-.create-wizard .choice-card { min-width: 0; overflow-wrap: anywhere; }
+.create-wizard .choice-card { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
 @media (max-width: 640px) { .choice-cards, .choice-cards.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); } .create-wizard h1 { font-size: 1.4rem; } }
 
 /* --- Расшифровка чисел --- */
@@ -404,3 +404,50 @@ body.no-scroll { overflow: hidden; }
 
 .entry-note { display: block; color: var(--ink-soft); font-size: .85rem; font-style: italic; white-space: pre-line; }
 summary .entry-note { margin-left: 1.2em; }
+
+/* --- Шапка листа, панель хитов, телефон --- */
+.head { position: relative; }
+.head > .block-edit { position: absolute; top: 4px; right: 4px; }
+.head-main > div { flex: 1; min-width: 0; padding-right: 30px; }
+.lang .lang-other { opacity: .55; font-size: .8em; }
+.hp-dock {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 8; padding: 6px max(8px, calc((100vw - 1000px) / 2 + 12px));
+  background: var(--paper); border-bottom: 1px solid var(--rule); box-shadow: 0 2px 10px rgba(0,0,0,.25);
+  display: grid; gap: 4px; animation: dock-in .12s ease-out;
+}
+@keyframes dock-in { from { transform: translateY(-100%); } }
+.hp-dock-row { display: flex; align-items: center; gap: 6px; }
+.hp-dock-stat { font-family: var(--serif); white-space: nowrap; }
+.hp-dock-stat small { color: var(--ink-soft); font-family: var(--sans); font-size: .7rem; text-transform: uppercase; }
+.hp-dock-stat b { font-size: 1.15rem; }
+.hp-dock-row input { width: 3.6em; text-align: center; margin-left: auto; min-height: 36px; padding: 2px 4px; }
+.hp-dock-row button { min-height: 36px; padding: 2px 8px; font-size: .9rem; }
+.hp-dock-nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.hp-dock-nav button { flex: none; min-height: 28px; min-width: 0; padding: 0 8px; font-size: .8rem; }
+[id^='sec-'] { scroll-margin-top: 92px; }
+@media (max-width: 640px) {
+  .sheet { padding: 8px; gap: 8px; }
+  .frame { padding: 10px; }
+  .name-input { font-size: 1.4rem; }
+  .head-main { gap: 8px; }
+  .head-main .portrait, .head-main .portrait-initials { width: 56px !important; height: 56px !important; }
+  .sub { font-size: .9rem; gap: 4px 6px; }
+  .xp-line input { width: 5rem; }
+  /* В бою важнее атаки, ячейки и ресурсы — они идут перед спасбросками и навыками. */
+  .cols > .combat { order: -1; }
+  .vitals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vitals .hp { grid-column: 1 / -1; }
+  .box .stat { font-size: 1.4rem; }
+  .abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .topbar { gap: 6px; }
+  .topbar button { padding: 4px 8px; }
+}
+
+/* Окно правки блока не шире экрана: колонка сетки не растягивается по содержимому. */
+.block-editor { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.block-editor-body { min-width: 0; }
+@media (max-width: 640px) { .overlay { padding: 8px 6px; } }
+.combat .small > button { min-height: 32px; padding: 2px 10px; font-size: .85rem; }
+.editor { grid-template-columns: minmax(0, 1fr); }
+.edit-section { min-width: 0; }
+.section-head .row { flex-wrap: wrap; }

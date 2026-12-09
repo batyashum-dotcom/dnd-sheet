@@ -41,7 +41,7 @@ export function NotesPanel({ c, onEdit }: { c: Character; onEdit: (b: Block) => 
     mutate((d) => { const [x] = d.journal.splice(i, 1); d.journal.splice(i + dir, 0, x!); });
 
   return (
-    <section className="frame notes-panel" aria-labelledby="notes-title">
+    <section className="frame notes-panel" id="sec-notes" aria-labelledby="notes-title">
       <div className="section-head">
         <h2 id="notes-title">{t('notes.title')}</h2>
         <span className="row">
