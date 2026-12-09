@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Character, Feature, Localized, SpellEntry } from '../model/schema';
+
+type FeatureGroup = 'class' | 'species' | 'background' | 'feat' | 'dm' | 'other';
 import { SpellFacts } from './SrdPicker';
 import { EntryText, useSrdRecord } from './SrdText';
 import { useSheet } from './store';
@@ -16,15 +18,45 @@ export function SheetLists({ c, onEdit }: { c: Character; onEdit: (b: Block) => 
   }
   const className = (id?: string) => loc(c.classes.find((x) => x.id === id)?.entry.name);
 
+  // Группы: классовые, расовые, предыстория, черты и повышения (по уровню), от мастера, прочее.
+  const GROUPS: { key: FeatureGroup; of: Feature['origin'][] }[] = [
+    { key: 'class', of: ['class', 'subclass'] },
+    { key: 'species', of: ['species'] },
+    { key: 'background', of: ['background'] },
+    { key: 'feat', of: ['feat'] },
+    { key: 'dm', of: ['dm'] },
+    { key: 'other', of: ['other'] },
+  ];
+  // Повышения характеристик, сделанные до того, как они стали записываться в черты.
+  const legacyAsi = [...c.modifiers.filter((m) => !m.sourceId && /^(Увеличение характеристик|Ability Score Improvement)/.test(m.label))
+    .reduce((acc, m) => acc.set(m.label, [...(acc.get(m.label) ?? []), `${t(`abbr.${m.target.split('.')[1]}`)} +${m.value}`]), new Map<string, string[]>())]
+    .map(([label, xs]) => ({ label, text: xs.join(', ') }));
+  const classOrder = (f: Feature) => c.classes.findIndex((x) => x.id === f.classId);
+  const groups = GROUPS.map((g) => {
+    let items = c.features.filter((f) => g.of.includes(f.origin));
+    if (g.key === 'feat') items = [...items].sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
+    if (g.key === 'class') items = [...items].sort((a, b) => classOrder(a) - classOrder(b));
+    return { ...g, items };
+  }).filter((g) => g.items.length || (g.key === 'feat' && legacyAsi.length));
+
   return (
     <div className="cols">
-      <section className="frame">
+      <section className="frame features-panel">
         <div className="section-head"><h2>{t('sheet.features')}</h2><EditBlockButton block="features" onEdit={onEdit} /></div>
-        {c.features.length === 0 ? <p className="muted">{t('sheet.noFeatures')}</p> : (
-          <ul className="list entries">
-            {c.features.map((f) => <FeatureRow key={f.id} f={f} label={loc(f.entry.name)} sub={f.classId ? className(f.classId) : t(`origin.${f.origin}`)} />)}
-          </ul>
-        )}
+        {c.features.length === 0 && legacyAsi.length === 0 ? <p className="muted">{t('sheet.noFeatures')}</p> : groups.map((g) => (
+          <div key={g.key} className="feature-group">
+            <h3>{t(`featGroup.${g.key}`)}</h3>
+            <ul className="list entries">
+              {g.items.map((f) => (
+                <FeatureRow key={f.id} f={f} label={loc(f.entry.name)}
+                  sub={g.key === 'feat' ? (f.level ? t('sheet.atLevel', { level: f.level }) : '') : g.key === 'class' ? className(f.classId) : ''} />
+              ))}
+              {g.key === 'feat' && legacyAsi.map((a) => (
+                <li key={a.label}><span>{a.label}: {a.text}</span></li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
       <section className="frame">
         <div className="section-head"><h2>{t('sheet.spells')}</h2><EditBlockButton block="spells" onEdit={onEdit} /></div>
@@ -72,6 +104,7 @@ function SpellRow({ s, label }: { s: SpellEntry; label: string }) {
           {label || '—'}
           {s.concentration && <em className="tag" title={t('srd.conc')}>{t('srd.concTag')}</em>}
           {s.ritual && <em className="tag" title={t('srd.ritual')}>{t('srd.ritualTag')}</em>}
+          {s.note && <span className="entry-note">{s.note}</span>}
         </summary>
         {record && <SpellFacts s={record} />}
         <EntryText entry={s.entry} kind="spells" />

@@ -203,3 +203,46 @@ describe('смешанный режим: сквозной пример', () => {
     expect(s.concentrationDC(6)).toBe(10);
   });
 });
+
+describe('модификаторы с формулой и условием доспеха', () => {
+  const studded = item('Проклёпанная кожа', { location: 'equipped', armor: { category: 'light', baseAC: 12 } });
+  const chain = item('Кольчуга', { location: 'equipped', armor: { category: 'heavy', baseAC: 16 } });
+  const mods = [
+    { id: 'blade', target: 'ac', kind: 'add' as const, value: 0, formula: 'CHA_MOD', when: 'lightOrNoArmor' as const, label: 'Отблеск' },
+    { id: 'def', target: 'ac', kind: 'add' as const, value: 1, when: 'armored' as const, label: 'Оборона' },
+  ];
+
+  it('Харизма к КД в лёгком доспехе, +1 за стиль «Оборона»', () => {
+    const c = char('2014', { abilities: scores(8, 14, 14, 11, 12, 20), inventory: [studded], modifiers: mods });
+    const s = deriveSheet(c);
+    // 12 + Лов 2 + Хар 5 + Оборона 1
+    expect(s.armorClass.value).toBe(20);
+    expect(s.armorClass.parts.find((p) => p.label === 'Отблеск')).toMatchObject({ key: 'part.formula', value: 5, params: { formula: 'CHA_MOD' } });
+  });
+
+  it('в тяжёлом доспехе Харизма не добавляется; без доспеха нет «Обороны»', () => {
+    const heavy = deriveSheet(char('2014', { abilities: scores(8, 14, 14, 11, 12, 20), inventory: [chain], modifiers: mods }));
+    expect(heavy.armorClass.value).toBe(17);
+    const none = deriveSheet(char('2014', { abilities: scores(8, 14, 14, 11, 12, 20), modifiers: mods }));
+    expect(none.armorClass.value).toBe(10 + 2 + 5);
+  });
+
+  it('формулы с уровнем и бонусом мастерства; ошибка формулы даёт 0', () => {
+    const c = char('2024', {
+      classes: [cls('fighter', 5)],
+      modifiers: [
+        { id: 'a', target: 'initiative', kind: 'add', value: 0, formula: 'PB', label: 'Бдительность' },
+        { id: 'b', target: 'hp.max', kind: 'add', value: 0, formula: 'LEVEL * 2', label: 'Крепкий' },
+        { id: 'c', target: 'ac', kind: 'add', value: 0, formula: 'NOPE', label: 'Опечатка' },
+        // Характеристика не может зависеть от модификаторов характеристик.
+        { id: 'd', target: 'ability.str', kind: 'add', value: 0, formula: 'STR_MOD', label: 'Петля' },
+      ],
+    });
+    const s = deriveSheet(c);
+    expect(s.initiative.value).toBe(3);
+    expect(s.hp.max.parts.at(-1)).toMatchObject({ value: 10 });
+    expect(s.armorClass.value).toBe(10);
+    expect(s.armorClass.parts.at(-1)).toMatchObject({ key: 'part.formulaError', value: 0 });
+    expect(s.abilities.str.value).toBe(10);
+  });
+});

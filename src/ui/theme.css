@@ -379,3 +379,28 @@ body.no-scroll { overflow: hidden; }
 .cond-ref { display: grid; gap: 2px; margin: 4px 0 8px; }
 .cond-ref summary { cursor: pointer; padding: 4px 0; }
 .cond-ref .srd-detail { margin: 0 0 6px 16px; }
+
+/* --- Заметки --- */
+.notes-panel .note { border-top: 1px solid var(--rule); padding: 4px 0; }
+.notes-panel .note summary { cursor: pointer; font-family: var(--serif); font-size: 1.05rem; padding: 6px 0; }
+.notes-panel h4 { margin: 8px 0 2px; color: var(--ink-soft); font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; }
+.note-tools { margin: 6px 0; }
+.note-tools button { min-height: 32px; padding: 2px 10px; }
+.note-edit { display: grid; gap: 6px; border-top: 1px solid var(--rule); padding: 8px 0; }
+.note-edit textarea { width: 100%; resize: vertical; }
+.feature-group h3 { margin: 10px 0 2px; font-family: var(--serif); color: var(--ink-soft); font-size: 1rem; }
+
+/* --- Вдохновение --- */
+.inspiration h2 .stat { font-size: 1.3rem; }
+.insp-list li { display: flex; align-items: center; gap: 8px; }
+.insp-list button { min-height: 32px; padding: 2px 10px; }
+
+/* --- Владения --- */
+.prof-list { display: grid; gap: 6px; margin: 0; }
+.prof-list > div { display: grid; grid-template-columns: minmax(90px, 140px) 1fr; gap: 8px; }
+.prof-list dt { color: var(--ink-soft); }
+.prof-list dd { margin: 0; }
+.hit-dice { color: var(--ink-soft); }
+
+.entry-note { display: block; color: var(--ink-soft); font-size: .85rem; font-style: italic; white-space: pre-line; }
+summary .entry-note { margin-left: 1.2em; }

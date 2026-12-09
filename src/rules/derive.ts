@@ -7,7 +7,7 @@ import { encumbrance, type Encumbrance } from './encumbrance';
 import { exhaustionEffects, type ExhaustionEffects } from './exhaustion';
 import { evaluateFormula, FormulaError, type FormulaScope } from './formula';
 import { hitDice, maxHp } from './hp';
-import { activeModifiers, compute, part, type Computed, type Part } from './modifiers';
+import { activeModifiers, compute, part, setFormulaScope, type Computed, type Part } from './modifiers';
 import { spellSlots, type SpellSlots } from './spellcasting';
 
 export const SKILL_ABILITY: Record<Skill, Ability> = {
@@ -74,9 +74,40 @@ const PROF_LABEL = { 0: '', 0.5: 'Половина БМ', 1: 'Мастерств
 const PROF_KEY = { 0: '', 0.5: 'part.halfProf', 1: 'part.proficiency', 2: 'part.expertise' } as const;
 const profPart = (p: 0.5 | 1 | 2, value: number): Part => part(PROF_KEY[p], PROF_LABEL[p], value);
 
+/** Переменные формул для персонажа (для проверки формул в редакторе). */
+export function formulaScope(c: Character): FormulaScope {
+  const s = deriveSheet(c);
+  const level = s.totalLevel;
+  return {
+    vars: {
+      PB: s.proficiencyBonus,
+      LEVEL: level,
+      ...Object.fromEntries(ABILITIES.map((a) => [`${a.toUpperCase()}_MOD`, s.abilities[a].modifier])),
+      ...Object.fromEntries(ABILITIES.map((a) => [a.toUpperCase(), s.abilities[a].value])),
+    },
+    classLevel: (key) => c.classes.filter((cl) => cl.id === key || cl.entry.ref?.id === key.toLowerCase() || cl.entry.name.en?.toLowerCase() === key.toLowerCase()).reduce((n, cl) => n + cl.level, 0),
+  };
+}
+
 export function deriveSheet(c: Character): DerivedSheet {
+  try {
+    return derive(c);
+  } finally {
+    setFormulaScope(null);
+  }
+}
+
+function derive(c: Character): DerivedSheet {
   const level = totalLevel(c);
   const pb = proficiencyBonus(Math.max(1, level));
+  const classLevel = (key: string) => {
+    const k = key.toLowerCase();
+    return c.classes
+      .filter((cl) => cl.id === key || cl.entry.ref?.id === k || cl.entry.name.en?.toLowerCase() === k)
+      .reduce((s, cl) => s + cl.level, 0);
+  };
+  // Характеристики считаются первыми: их формулы видят только PB и уровни.
+  setFormulaScope({ vars: { PB: pb, LEVEL: level }, classLevel });
   const ex = exhaustionEffects(c);
   const cond = conditionEffects(c);
 
@@ -89,6 +120,16 @@ export function deriveSheet(c: Character): DerivedSheet {
   }
   const mods = Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].modifier])) as Record<Ability, number>;
   const scores = Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].value])) as Record<Ability, number>;
+  const scope: FormulaScope = {
+    vars: {
+      PB: pb,
+      LEVEL: level,
+      ...Object.fromEntries(ABILITIES.map((a) => [`${a.toUpperCase()}_MOD`, mods[a]])),
+      ...Object.fromEntries(ABILITIES.map((a) => [a.toUpperCase(), scores[a]])),
+    },
+    classLevel,
+  };
+  setFormulaScope(scope);
   const exPart: Part[] = ex.d20Penalty ? [part('part.exhaustion', 'Истощение', ex.d20Penalty)] : [];
 
   // Спасброски
@@ -179,20 +220,6 @@ export function deriveSheet(c: Character): DerivedSheet {
     });
 
   // Ресурсы по формулам
-  const scope: FormulaScope = {
-    vars: {
-      PB: pb,
-      LEVEL: level,
-      ...Object.fromEntries(ABILITIES.map((a) => [`${a.toUpperCase()}_MOD`, mods[a]])),
-      ...Object.fromEntries(ABILITIES.map((a) => [a.toUpperCase(), scores[a]])),
-    },
-    classLevel: (key) => {
-      const k = key.toLowerCase();
-      return c.classes
-        .filter((cl) => cl.id === key || cl.entry.ref?.id === k || cl.entry.name.en?.toLowerCase() === k)
-        .reduce((s, cl) => s + cl.level, 0);
-    },
-  };
   const resources: ResourceResult[] = c.resources.map((r) => {
     try {
       return { id: r.id, max: Math.max(0, evaluateFormula(r.max, scope)), used: r.used };

@@ -106,6 +106,12 @@ export function InventoryEditor() {
             </button>
             {expanded && (
               <div className="details">
+                <TextField label={t('edit.note')} wide value={it.note ?? ''} placeholder={t('edit.itemNotePh')}
+                  onChange={(v) => edit(it.id, (x) => { x.note = v || undefined; })} />
+                {!it.entry.ref && (
+                  <TextField label={t('edit.description')} wide value={loc(it.entry.text)}
+                    onChange={(v) => edit(it.id, (x) => { x.entry.text ??= {}; setLocalized(x.entry.text, lang, v); })} />
+                )}
                 <div className="checks">
                   <CheckField label={t('edit.requiresAttunement')} checked={it.requiresAttunement}
                     onChange={(v) => edit(it.id, (x) => { x.requiresAttunement = v; if (!v) x.attuned = false; })} />

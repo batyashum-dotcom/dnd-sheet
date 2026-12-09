@@ -67,7 +67,10 @@
     "money": "Money",
     "noAttacks": "No weapon in hand. Equip one in the inventory.",
     "noResources": "No resources.",
-    "save": "Saving throw"
+    "save": "Saving throw",
+    "atLevel": "lvl {{level}}",
+    "hitDice": "Hit dice",
+    "hitDiceHint": "Left / total. Spent on a short rest, regained on a long rest."
   },
   "list": {
     "title": "Characters",
@@ -183,7 +186,7 @@
     "inventoryHint": "Armor and weapons affect AC and attacks only while equipped. Magic item bonuses go under “Modifiers” with the item as source.",
     "modifiers": "Modifiers",
     "addModifier": "Modifier",
-    "modifiersHint": "“Add” adds to the calculation, “Set” replaces the total. A modifier sourced from an item applies only while it is equipped (and attuned if required).",
+    "modifiersHint": "Add adds to the result, At least raises it to the value, Set replaces it. Instead of a number you can write a formula: PB, LEVEL, STR_MOD … CHA_MOD, STR … CHA, LEVEL(fighter), min/max/floor. A modifier sourced from an item works only while it is equipped (and attuned, if needed).",
     "modLabel": "Label",
     "modLabelPh": "Ring of Protection",
     "modTarget": "Applies to",
@@ -205,7 +208,15 @@
     "description": "Description",
     "addSpell": "Custom spell",
     "noSpells": "No spells yet.",
-    "editionChange": "Switch to {{to}}"
+    "editionChange": "Switch to {{to}}",
+    "modFormula": "Formula (instead of a number)",
+    "modWhen": "Condition",
+    "addDmFeature": "From the DM",
+    "addFeat": "Feat",
+    "featLevel": "Level",
+    "note": "Comment",
+    "spellNotePh": "Notes: “cast through the dagger”, “advantage vs undead”…",
+    "itemNotePh": "Notes: crit on 19–20, +1d4 fire, aura of silence 3/day…"
   },
   "size": {
     "tiny": "Tiny",
@@ -232,7 +243,22 @@
     "bonds": "Bonds",
     "flaws": "Flaws",
     "backstory": "Backstory",
-    "free": "Notes"
+    "free": "Notes",
+    "title": "Notes",
+    "add": "Note",
+    "empty": "Keep quests, NPC names, passwords and talking points here.",
+    "untitled": "Untitled",
+    "titlePh": "Title: “Quests from Asmodeus”",
+    "titleLabel": "Note title",
+    "textPh": "Text. Lines starting with “- ” become a list, **this** is bold.",
+    "textLabel": "Note text",
+    "save": "Save",
+    "cancel": "Cancel",
+    "noText": "Empty",
+    "edit": "Edit",
+    "up": "Up",
+    "down": "Down",
+    "about": "About the character: personality, appearance, backstory"
   },
   "progression": {
     "none": "None",
@@ -370,7 +396,11 @@
     "charges": "Charges: {{name}}",
     "addedMagic": "Added: {{name}}. Effects: {{n}}",
     "attuned": "Attuned: {{name}}",
-    "unattuned": "Attunement ended: {{name}}"
+    "unattuned": "Attunement ended: {{name}}",
+    "noteAdded": "Note added",
+    "noteSaved": "Note saved: {{name}}",
+    "inspirationGained": "Inspiration gained (now {{n}})",
+    "inspirationUsed": "Inspiration used ({{n}} left)"
   },
   "snapshots": {
     "title": "Snapshots",
@@ -437,7 +467,8 @@
     "species": "Species",
     "background": "Background",
     "feat": "Feat",
-    "other": "Other"
+    "other": "Other",
+    "dm": "From the DM"
   },
   "spell": {
     "prepared": "Prepared",
@@ -706,7 +737,9 @@
     "overridden": "Set manually to {{value}}. By the rules it would be {{calculated}}.",
     "modifiedNote": "Includes your own modifiers — edit them under Modifiers.",
     "capped": "{{label}} (max {{max}})",
-    "atLeast": "{{label}} (at least {{value}})"
+    "atLeast": "{{label}} (at least {{value}})",
+    "formula": "{{label}} ({{formula}})",
+    "formulaError": "{{label}}: formula error “{{formula}}”"
   },
   "block": {
     "header": "Basics and classes",
@@ -718,7 +751,9 @@
     "resources": "Resources",
     "features": "Features & traits",
     "spells": "Spells",
-    "inventory": "Inventory and money"
+    "inventory": "Inventory and money",
+    "notes": "Personality and backstory",
+    "proficiencyList": "Proficiencies and languages"
   },
   "death": {
     "reset": "Reset",
@@ -757,6 +792,37 @@
   },
   "modWhen": {
     "noArmor": "no armor",
-    "noArmorNoShield": "no armor or shield"
+    "noArmorNoShield": "no armor or shield",
+    "always": "Always",
+    "armored": "wearing armor",
+    "lightOrNoArmor": "light armor or none"
+  },
+  "featGroup": {
+    "class": "Class features",
+    "species": "Species traits",
+    "background": "Background",
+    "feat": "Feats & ability score improvements",
+    "dm": "Special (granted by the DM)",
+    "other": "Other"
+  },
+  "insp": {
+    "title": "Inspiration",
+    "gain": "Gain",
+    "use": "Use",
+    "useThis": "Use",
+    "reason": "Reason",
+    "reasonPh": "What it was for (optional)",
+    "add": "Add",
+    "noReason": "no reason given"
+  },
+  "profList": {
+    "armor": "Armor",
+    "weapons": "Weapons",
+    "tools": "Tools",
+    "languages": "Languages",
+    "weapon": {
+      "simple": "Simple weapons",
+      "martial": "Martial weapons"
+    }
   }
 }

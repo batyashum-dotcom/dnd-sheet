@@ -7,7 +7,10 @@ import { deriveSheet, localizeDamageType, proficiencyBonus, skillsByAbility } fr
 import { Explain, Stat, usePartLabel } from './Breakdown';
 import { BlockEditor, EditBlockButton, type Block } from './edit/BlockEditor';
 import { DeathSaves } from './DeathSaves';
+import { InspirationPanel } from './InspirationPanel';
 import { InventoryPanel } from './InventoryPanel';
+import { ProficienciesPanel } from './ProficienciesPanel';
+import { NotesPanel } from './NotesPanel';
 import type { Character } from '../model/schema';
 import { downloadJson } from './download';
 import { Editor } from './edit/Editor';
@@ -169,6 +172,11 @@ export function Sheet({ character: c }: { character: Character }) {
             {s.hp.current} / <Stat c={s.hp.max} title={t('part.hpMax')} />
             {s.hp.temp > 0 && <small> +{s.hp.temp}</small>}
           </span>
+          {s.hitDice.length > 0 && (
+            <span className="small hit-dice" title={t('sheet.hitDiceHint')}>
+              {t('sheet.hitDice')}: {s.hitDice.map((h) => `${h.available}/${h.total} d${h.die}`).join(' · ')}
+            </span>
+          )}
           <div className="hp-controls">
             <input inputMode="numeric" value={hpInput} onChange={(e) => setHpInput(e.target.value)} placeholder="0" aria-label={t('sheet.hp')} />
             <button onClick={() => applyHp('damage')}>{t('sheet.damage')}</button>
@@ -179,6 +187,8 @@ export function Sheet({ character: c }: { character: Character }) {
       </section>
 
       <DeathSaves c={c} s={s} />
+
+      <InspirationPanel c={c} />
 
       <ConditionsPanel c={c} s={s} />
 
@@ -247,6 +257,7 @@ export function Sheet({ character: c }: { character: Character }) {
                     ...(a.versatileDamage ? [{ label: t('part.versatile'), value: a.versatileDamage, muted: true }] : []),
                   ]}
                   total={a.damage} />
+                {c.inventory.find((i) => i.id === a.itemId)?.note && <span className="entry-note">{c.inventory.find((i) => i.id === a.itemId)!.note}</span>}
               </li>
             ))}
           </ul>
@@ -307,8 +318,10 @@ export function Sheet({ character: c }: { character: Character }) {
           {rest && <RestWizard key={rest} kind={rest} character={c} onClose={() => setRest(null)} />}
         </section>
       </div>
+      <ProficienciesPanel c={c} onEdit={setBlock} />
       <InventoryPanel c={c} s={s} onEdit={setBlock} />
       <SheetLists c={c} onEdit={setBlock} />
+      <NotesPanel c={c} onEdit={setBlock} />
       </>}
     </main>
   );

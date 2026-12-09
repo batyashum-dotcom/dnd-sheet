@@ -51,6 +51,8 @@ export function SpellsEditor() {
             <CheckField label={t('srd.conc')} checked={s.concentration} onChange={(v) => edit(s.id, (x) => { x.concentration = v; })} />
             <CheckField label={t('srd.ritual')} checked={s.ritual} onChange={(v) => edit(s.id, (x) => { x.ritual = v; })} />
           </div>
+          <TextField label={t('edit.note')} wide value={s.note ?? ''} placeholder={t('edit.spellNotePh')}
+            onChange={(v) => edit(s.id, (x) => { x.note = v || undefined; })} />
         </ItemRow>
       ))}
     </Section>

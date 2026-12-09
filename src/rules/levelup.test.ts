@@ -112,6 +112,10 @@ describe('увеличение характеристик и черты', () => 
     const c = up(at3.c, { target: { kind: 'existing', classId: at3.id }, asi: { mode: 'plus2', ability: 'str' } });
     expect(deriveSheet(c).abilities.str.value).toBe(18);
     expect(c.modifiers.at(-1)?.label).toBe('Увеличение характеристик (Воин 4)');
+    // Повышение видно среди черт с уровнем; модификатор привязан к нему.
+    const f = c.features.at(-1)!;
+    expect(f).toMatchObject({ origin: 'feat', level: 4, entry: { name: { ru: 'Увеличение характеристик: Сил +2' } } });
+    expect(c.modifiers.at(-1)?.sourceId).toBe(f.id);
   });
 
   it('+1 к двум', () => {
@@ -122,7 +126,7 @@ describe('увеличение характеристик и черты', () => 
 
   it('черта вместо увеличения', () => {
     const c = up(at3.c, { target: { kind: 'existing', classId: at3.id }, asi: { mode: 'feat', name: 'Мастер тяжёлого оружия' } });
-    expect(c.features.at(-1)).toMatchObject({ origin: 'feat', entry: { name: { ru: 'Мастер тяжёлого оружия' } } });
+    expect(c.features.at(-1)).toMatchObject({ origin: 'feat', level: 4, entry: { name: { ru: 'Мастер тяжёлого оружия' } } });
   });
 
   it('ASI не на своём уровне игнорируется', () => {

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { newModifier } from '../../model/factory';
 import { ABILITIES, SKILLS, type Modifier } from '../../model/schema';
-import { isSourceActive } from '../../rules';
+import { formulaScope, isSourceActive, modifierValue } from '../../rules';
 import { ItemRow, NumField, Section, SelectField, TextField } from '../fields';
 import { useEditor } from './context';
 
@@ -36,9 +36,10 @@ export function modifierTargets(t: TFn, extra: string[] = []): { value: string; 
 export function useModifierSummary() {
   const { t } = useTranslation();
   const targets = useMemo(() => modifierTargets(t as TFn), [t]);
-  return (m: Pick<Modifier, 'target' | 'kind' | 'value' | 'max' | 'when'>) => {
+  return (m: Pick<Modifier, 'target' | 'kind' | 'value' | 'max' | 'when' | 'formula'>) => {
     const name = targets.find((x) => x.value === m.target)?.label ?? m.target;
-    const v = m.kind === 'add' ? (m.value >= 0 ? `+${m.value}` : `−${-m.value}`) : m.kind === 'atLeast' ? t('modKind.atLeastShort', { n: m.value }) : `= ${m.value}`;
+    const n = m.formula?.trim() || String(m.value);
+    const v = m.kind === 'add' ? (m.formula?.trim() ? `+ ${n}` : m.value >= 0 ? `+${m.value}` : `−${-m.value}`) : m.kind === 'atLeast' ? t('modKind.atLeastShort', { n }) : `= ${n}`;
     return `${name} ${v}${m.max !== undefined ? ` (${t('part.max', { max: m.max }).replace('+', '')})` : ''}${m.when ? ` (${t(`modWhen.${m.when}`)})` : ''}`;
   };
 }
@@ -46,6 +47,7 @@ export function useModifierSummary() {
 export function ModifiersEditor() {
   const { c, mutate, t, loc } = useEditor();
   const targets = useMemo(() => modifierTargets(t, c.modifiers.map((m) => m.target)), [t, c.modifiers]);
+  const scope = useMemo(() => formulaScope(c), [c]);
   const sources = [
     { value: '', label: t('target.always') },
     ...c.inventory.map((i) => ({ value: i.id, label: `${t('target.item')}: ${loc(i.entry.name) || '—'}` })),
@@ -68,12 +70,18 @@ export function ModifiersEditor() {
           <SelectField label={t('edit.modKind')} value={m.kind} className="short"
             options={[{ value: 'add', label: t('modKind.add') }, { value: 'atLeast', label: t('modKind.atLeast') }, { value: 'set', label: t('modKind.set') }] as const}
             onChange={(v) => edit(m.id, (x) => { x.kind = v; })} />
-          <NumField label={t('edit.modValue')} value={m.value} min={-99} max={999} className="short" onChange={(v) => v !== undefined && edit(m.id, (x) => { x.value = v; })} />
+          {!m.formula?.trim() && (
+            <NumField label={t('edit.modValue')} value={m.value} min={-99} max={999} className="short" onChange={(v) => v !== undefined && edit(m.id, (x) => { x.value = v; })} />
+          )}
+          <TextField label={t('edit.modFormula')} value={m.formula ?? ''} placeholder="CHA_MOD"
+            onChange={(v) => edit(m.id, (x) => { x.formula = v.trim() ? v : undefined; })} />
+          <SelectField label={t('edit.modWhen')} value={m.when ?? ''}
+            options={[{ value: '', label: t('modWhen.always') }, ...(['armored', 'lightOrNoArmor', 'noArmor', 'noArmorNoShield'] as const).map((w) => ({ value: w, label: t(`modWhen.${w}`) }))]}
+            onChange={(v) => edit(m.id, (x) => { x.when = (v || undefined) as Modifier['when']; })} />
+          {m.formula?.trim() && modifierValue(m, scope) === null && <p className="warn small wide">{t('edit.formulaError')}</p>}
           <SelectField label={t('edit.modSource')} value={m.sourceId ?? ''} options={sources}
             onChange={(v) => edit(m.id, (x) => { x.sourceId = v || undefined; })} />
-          {(m.max !== undefined || m.when) && (
-            <p className="muted small wide">{[m.max !== undefined ? t('part.max', { max: m.max }) : '', m.when ? t(`modWhen.${m.when}`) : ''].filter(Boolean).join(' · ')}</p>
-          )}
+          {m.max !== undefined && <p className="muted small wide">{t('part.max', { max: m.max })}</p>}
           {!isSourceActive(c, m.sourceId) && <p className="warn small wide">{t('edit.modInactive')}</p>}
         </ItemRow>
       ))}

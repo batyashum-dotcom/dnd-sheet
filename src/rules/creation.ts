@@ -291,7 +291,7 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
 
     // Черты расы → умения; заклинания рас 2024 → заклинания.
     const feature = (id: string, name: Localized, origin: Feature['origin']): Feature =>
-      ({ id: newId(), entry: { ref: ref(id), edition: d.edition, name: { ...name } }, origin });
+      ({ id: newId(), entry: { ref: ref(id), edition: d.edition, name: { ...name } }, origin, ...(origin === 'feat' ? { level: 1 } : {}) });
     for (const id of traitIds) {
       const t = o.traits[id]!;
       if (t.spell) {

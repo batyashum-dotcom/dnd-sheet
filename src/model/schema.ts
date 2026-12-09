@@ -79,8 +79,13 @@ export const Modifier = z.object({
   sourceId: z.string().optional(),
   /** Для add: итог после прибавки не выше этого (камень Йоун: +2, максимум 20). */
   max: z.number().optional(),
-  /** Действует, только если нет доспеха (noArmor) или ни доспеха, ни щита (noArmorNoShield). */
-  when: z.enum(['noArmor', 'noArmorNoShield']).optional(),
+  /**
+   * Формула вместо числа: 'CHA_MOD', 'PB', 'floor(LEVEL / 2)' (см. rules/formula).
+   * Если задана, value не используется.
+   */
+  formula: z.string().optional(),
+  /** Условие по доспеху: нет доспеха / ни доспеха, ни щита / доспех надет / лёгкий доспех или без него. */
+  when: z.enum(['noArmor', 'noArmorNoShield', 'armored', 'lightOrNoArmor']).optional(),
 });
 export type Modifier = z.infer<typeof Modifier>;
 
@@ -137,6 +142,8 @@ export const Item = z.object({
   requiresAttunement: z.boolean().default(false),
   attuned: z.boolean().default(false),
   charges: z.object({ max: z.number().int(), used: z.number().int() }).optional(),
+  /** Комментарий игрока: особенности, свойства от мастера (показывается в атаках и инвентаре). */
+  note: z.string().optional(),
   armor: ArmorStats.optional(),
   weapon: WeaponStats.optional(),
 });
@@ -159,8 +166,11 @@ export type Resource = z.infer<typeof Resource>;
 export const Feature = z.object({
   id: z.string(),
   entry: Entry,
-  origin: z.enum(['class', 'subclass', 'species', 'background', 'feat', 'other']),
+  /** dm — особое умение, выданное мастером; other — прочее. */
+  origin: z.enum(['class', 'subclass', 'species', 'background', 'feat', 'dm', 'other']),
   classId: z.string().optional(),
+  /** Уровень персонажа, на котором получено (черты и повышения характеристик). */
+  level: z.number().int().min(1).max(20).optional(),
 });
 export type Feature = z.infer<typeof Feature>;
 
@@ -173,6 +183,8 @@ export const SpellEntry = z.object({
   alwaysPrepared: z.boolean().default(false),
   concentration: z.boolean().default(false),
   ritual: z.boolean().default(false),
+  /** Комментарий игрока к заклинанию. */
+  note: z.string().optional(),
 });
 export type SpellEntry = z.infer<typeof SpellEntry>;
 
@@ -245,7 +257,10 @@ export const Character = z.object({
   }),
   conditions: z.array(z.object({ id: ConditionId, level: z.number().int().min(1).max(6).optional() })).default([]),
   concentration: z.string().optional(),
+  /** Устаревшее поле (не используется); вдохновение — в inspirations. */
   inspiration: z.boolean().default(false),
+  /** Полученное вдохновение: за что и когда. Количество = длина списка. */
+  inspirations: z.array(z.object({ id: z.string(), reason: z.string(), at: z.string() })).default([]),
 
   features: z.array(Feature).default([]),
   resources: z.array(Resource).default([]),
@@ -264,6 +279,8 @@ export const Character = z.object({
               backstory: z.string(), free: z.string() })
     .partial()
     .default({}),
+  /** Заметки на листе: задания, НПС, фразы — с заголовком, текст в Markdown. */
+  journal: z.array(z.object({ id: z.string(), title: z.string(), text: z.string() })).default([]),
   settings: z
     .object({
       useMilestones: z.boolean().default(false),

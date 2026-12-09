@@ -23,6 +23,8 @@ export const BLOCK_EDITORS = {
   features: [FeaturesEditor],
   spells: [SpellsEditor],
   inventory: [InventoryEditor],
+  notes: [BasicsEditor],
+  proficiencyList: [ProficienciesEditor],
 } satisfies Record<string, ComponentType[]>;
 export type Block = keyof typeof BLOCK_EDITORS;
 

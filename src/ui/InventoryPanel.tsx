@@ -112,6 +112,7 @@ export function InventoryPanel({ c, s, onEdit }: { c: Character; s: DerivedSheet
                         </button>
                       )}
                     </div>
+                    {it.note && <p className="small entry-note">{it.note}</p>}
                     {fx.length > 0 && (
                       <p className={`small inv-fx${active ? '' : ' muted'}`}>
                         {active ? '✓ ' : ''}{fx.map(summary).join(', ')}

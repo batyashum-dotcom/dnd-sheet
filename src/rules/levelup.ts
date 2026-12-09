@@ -3,7 +3,7 @@ import { CLASS_CATALOG, classDefFor, contentSource, type ClassDef, type ClassKey
 import { classFeaturesAt, featureFromSrd, subclassFeaturesUpTo, type Srd, type SrdFeature } from '../content/srd';
 import { newId } from '../model/factory';
 import type { Ability, Character, CharacterClass, Edition, Localized } from '../model/schema';
-import { proficiencyBonus, totalLevel } from './core';
+import { ABILITY_ABBR, proficiencyBonus, totalLevel } from './core';
 import { deriveSheet } from './derive';
 import { averageHitDie } from './hp';
 import { spellSlots } from './spellcasting';
@@ -234,20 +234,33 @@ export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | '
     if (srd) for (const f of p.features) if (!skip.has(f.id)) d.features.push(featureFromSrd(srd, f, dcl.id));
 
     if (p.asi && choice.asi) {
-      const label = `${lang === 'ru' ? 'Увеличение характеристик' : 'Ability Score Improvement'} (${levelTag})`;
-      const add = (a: Ability, value: number) =>
-        d.modifiers.push({ id: newId(), target: `ability.${a}`, kind: 'add', value, label });
-      if (choice.asi.mode === 'plus2') add(choice.asi.ability, 2);
-      else if (choice.asi.mode === 'plus1x2') {
-        const [a, b] = choice.asi.abilities;
-        if (a === b) add(a, 2);
-        else { add(a, 1); add(b, 1); }
-      } else if (choice.asi.name.trim()) {
+      const charLevel = d.classes.reduce((s, x) => s + x.level, 0);
+      const title = lang === 'ru' ? 'Увеличение характеристик' : 'Ability Score Improvement';
+      const label = `${title} (${levelTag})`;
+      // Повышение — запись в «Чертах» (видно, на каком уровне), модификаторы привязаны к ней.
+      const featureId = newId();
+      const gains: [Ability, number][] =
+        choice.asi.mode === 'plus2' ? [[choice.asi.ability, 2]]
+        : choice.asi.mode === 'plus1x2'
+          ? choice.asi.abilities[0] === choice.asi.abilities[1] ? [[choice.asi.abilities[0], 2]] : choice.asi.abilities.map((a) => [a, 1] as [Ability, number])
+          : [];
+      for (const [a, value] of gains) d.modifiers.push({ id: newId(), target: `ability.${a}`, kind: 'add', value, label, sourceId: featureId });
+      if (gains.length) {
+        const abbr = (a: Ability) => (lang === 'ru' ? ABILITY_ABBR[a] : a.toUpperCase());
         d.features.push({
-          id: newId(),
+          id: featureId,
+          entry: { edition: dcl.entry.edition, name: { [lang]: `${title}: ${gains.map(([a, v]) => `${abbr(a)} +${v}`).join(', ')}` } },
+          origin: 'feat',
+          classId: dcl.id,
+          level: charLevel,
+        });
+      } else if (choice.asi.mode === 'feat' && choice.asi.name.trim()) {
+        d.features.push({
+          id: featureId,
           entry: { edition: dcl.entry.edition, name: { [lang]: choice.asi.name.trim() } },
           origin: 'feat',
           classId: dcl.id,
+          level: charLevel,
         });
       }
     }
