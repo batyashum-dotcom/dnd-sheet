@@ -623,7 +623,8 @@
       "origin": "Origin",
       "abilities": "Abilities",
       "skills": "Skills",
-      "summary": "Summary"
+      "summary": "Summary",
+      "spells": "Spells"
     },
     "back": "Back",
     "next": "Next",
@@ -714,7 +715,26 @@
     "ft": "ft.",
     "afterHint": "The sheet opens once the character is created. Add equipment and spells from the reference in the editor.",
     "subrace": "Subrace",
-    "and": "and"
+    "and": "and",
+    "spells": {
+      "none": "This character has no spells to choose at creation.",
+      "fixed": "Known without choosing",
+      "cantrips": "cantrips",
+      "level1": "level 1 spell",
+      "upTo": "spells of levels 1–{{max}}",
+      "book": "Spellbook holds {{count}}; the first {{prepared}} chosen are prepared, the rest can be prepared on the sheet.",
+      "pickList": "Choose a spell list",
+      "search": "Search spells",
+      "chosen": "Chosen",
+      "elsewhere": "already chosen above",
+      "about": "Details",
+      "nothing": "Nothing found.",
+      "hint": "You can change spells later in the Spells block on the sheet.",
+      "leftCantrips_one": "{{count}} cantrip left to choose",
+      "leftCantrips_other": "{{count}} cantrips left to choose",
+      "leftSpells_one": "{{count}} spell left to choose",
+      "leftSpells_other": "{{count}} spells left to choose"
+    }
   },
   "part": {
     "how": "tap to see how it is calculated",

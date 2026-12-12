@@ -451,3 +451,13 @@ summary .entry-note { margin-left: 1.2em; }
 .editor { grid-template-columns: minmax(0, 1fr); }
 .edit-section { min-width: 0; }
 .section-head .row { flex-wrap: wrap; }
+
+/* --- Выбор заклинаний в мастере создания --- */
+.spell-pick { border-top: 1px solid var(--rule); padding-top: 8px; margin-top: 8px; }
+.spell-pick h3 { font-family: var(--serif); color: var(--accent); margin: 0; font-size: 1.05rem; }
+.spell-pick h4 { margin: 8px 0 2px; font-family: var(--serif); color: var(--ink-soft); font-size: .95rem; }
+.spell-search { width: 100%; max-width: 320px; }
+.spell-pick-list { max-height: 55vh; overflow: auto; padding-right: 4px; }
+.list li.spell-option { flex-wrap: wrap; }
+.spell-option .check { min-height: 40px; }
+.spell-option .srd-detail { flex-basis: 100%; }

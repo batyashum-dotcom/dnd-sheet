@@ -5,6 +5,7 @@ import { createCharacter, newId } from '../model/factory';
 import { ABILITIES, SKILLS, type Ability, type Character, type CharacterClass, type Edition, type Feature, type Localized, type Size, type Skill } from '../model/schema';
 import { XP_THRESHOLDS } from './core';
 import { deriveSheet } from './derive';
+import { FIXED_TRAIT_SPELLS, missingSpellPicks, pickedSpells, spellChoices } from './creationSpells';
 import { applyLevelUp } from './levelup';
 
 /**
@@ -48,13 +49,15 @@ export interface CreationDraft {
   classSkills: Skill[];
   /** Прочие выборы: ключ из originChoices → выбранные id. */
   choices: Record<string, string[]>;
+  /** Заклинания: ключ из spellChoices → id заклинаний SRD (и ':list' → выбранный список). */
+  spells?: Record<string, string[]>;
 }
 
 export function newDraft(edition: Edition, method: AbilityMethod = 'standard'): CreationDraft {
   return {
     edition, name: '', level: 1, skipFeatures: [], method,
     scores: emptyScores(method),
-    bgBonus: { mode: 'twoOne' }, speciesBonusPicks: [], classSkills: [], choices: {},
+    bgBonus: { mode: 'twoOne' }, speciesBonusPicks: [], classSkills: [], choices: {}, spells: {},
   };
 }
 
@@ -306,6 +309,11 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
         continue;
       }
       x.features.push(feature(originRef.trait(id), t.name, 'species'));
+      // Заговор, который черта даёт без выбора (Тёмное наследие, Высший эльф 2024…).
+      for (const sid of FIXED_TRAIT_SPELLS[id] ?? []) {
+        const s = sameEdition.byId.spells.get(sid);
+        if (s && !x.spells.some((e) => e.entry.ref?.id === sid)) x.spells.push({ ...spellFromSrd(sameEdition, s), prepared: true, alwaysPrepared: true });
+      }
     }
     // Предыстория: умение (2014) или черта происхождения (2024).
     if (bg?.feature) x.features.push(feature(originRef.background(bg.id), bg.feature.name, 'background'));
@@ -319,6 +327,22 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
       x.features.push(feature(originRef.feat(fid), name, 'feat'));
     }
 
+    // Заклинания, выбранные на шаге «Заклинания».
+    const classId = x.classes[0]?.id;
+    for (const p of spellChoices(d, sameEdition, finalScores(d, sameEdition), lang)) {
+      pickedSpells(d, p).forEach((sid, n) => {
+        const s = sameEdition.byId.spells.get(sid);
+        if (!s || x.spells.some((e) => e.entry.ref?.id === sid)) return;
+        const e = spellFromSrd(sameEdition, s, p.source === 'class' ? classId : undefined);
+        if (p.cantrips) e.prepared = true;
+        // Волшебник: в книге больше, чем подготовлено, — подготовлены первые выбранные.
+        else if (p.source === 'class') e.prepared = p.prepared === undefined || n < p.prepared;
+        // Заклинание черты всегда подготовлено.
+        else { e.prepared = true; e.alwaysPrepared = true; }
+        x.spells.push(e);
+      });
+    }
+
     // Опыт — порог стартового уровня, чтобы счётчик опыта не предлагал «повысить» сразу.
     if (d.level > 1) x.info.xp = XP_THRESHOLDS[d.level - 1] ?? 0;
 
@@ -328,11 +352,12 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
 }
 
 /** Шаги мастера, на которых ещё что-то не выбрано (для подсказки, не для запрета). */
-export function missingChoices(d: CreationDraft, srd?: Srd): { classSkills: number; choices: string[] } {
+export function missingChoices(d: CreationDraft, srd?: Srd): { classSkills: number; choices: string[]; spells: string[] } {
   const cs = classSkillOptions(d, srd);
   const classSkills = cs ? Math.max(0, cs.choose - d.classSkills.length) : 0;
   const choices = originChoices(d, srd).filter((s) => (d.choices[s.key]?.length ?? 0) < s.choose).map((s) => s.key);
-  return { classSkills, choices };
+  const spells = missingSpellPicks(d, spellChoices(d, srd, finalScores(d, srd))).map((p) => p.key);
+  return { classSkills, choices, spells };
 }
 
 export const catalogFor = (edition: Edition) => CLASS_CATALOG[edition];

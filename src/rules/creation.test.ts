@@ -71,7 +71,7 @@ describe('происхождение 2014', () => {
       backgroundId: 'acolyte', classSkills: ['athletics', 'perception'],
       choices: { 'trait:tool-proficiency': ['smiths-tools'], 'lang:background': ['elvish', 'giant'] },
     });
-    expect(missingChoices(d, srd14)).toEqual({ classSkills: 0, choices: [] });
+    expect(missingChoices(d, srd14)).toEqual({ classSkills: 0, choices: [], spells: [] });
     const c = buildCharacter(d, srd14, 'ru');
     expect(() => Character.parse(c)).not.toThrow();
     const s = deriveSheet(c);
