@@ -191,10 +191,16 @@ export function missingSpellPicks(d: CreationDraft, picks: SpellPick[]): SpellPi
   return picks.filter((p) => (p.listChoice && !p.lists.length) || pickedSpells(d, p).length < Math.min(p.choose, p.from.length));
 }
 
-/** Черты рас, которые дают известный заговор без выбора (в данных SRD это только текст). */
-export const FIXED_TRAIT_SPELLS: Record<string, string[]> = {
-  'infernal-legacy': ['thaumaturgy'],
-  'high-elf-cantrip-versatility': ['prestidigitation'],
-  'gnomish-lineage-rock-gnome': ['prestidigitation'],
-  'otherworldly-presence': ['thaumaturgy'],
+/**
+ * Черты рас, которые дают заклинания без выбора (в данных SRD это только текст).
+ * level — уровень персонажа, с которого; uses — сколько раз без ячейки (длинный отдых).
+ */
+export const FIXED_TRAIT_SPELLS: Record<string, { id: string; level?: number; uses?: string }[]> = {
+  // 2014, тифлинг: Чудотворство; с 3-го — Адское возмездие, с 5-го — Тьма, по разу в день.
+  'infernal-legacy': [{ id: 'thaumaturgy' }, { id: 'hellish-rebuke', level: 3 }, { id: 'darkness', level: 5 }],
+  'high-elf-cantrip-versatility': [{ id: 'prestidigitation' }],
+  'gnomish-lineage-rock-gnome': [{ id: 'prestidigitation' }],
+  // 2024, лесной гном: Разговор с животными — БМ раз без ячейки.
+  'gnomish-lineage-forest-gnome': [{ id: 'speak-with-animals', uses: 'PB' }],
+  'otherworldly-presence': [{ id: 'thaumaturgy' }],
 };

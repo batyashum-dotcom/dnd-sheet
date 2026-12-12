@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Character, Feature, Localized, SpellEntry } from '../model/schema';
+import type { DerivedSheet } from '../rules';
+import { Pips } from './Pips';
 
 type FeatureGroup = 'class' | 'species' | 'background' | 'feat' | 'dm' | 'other';
 import { SpellFacts } from './SrdPicker';
@@ -8,7 +10,7 @@ import { useSheet } from './store';
 import { EditBlockButton, type Block } from './edit/BlockEditor';
 
 /** Умения и заклинания на листе: названия, описание по нажатию, подготовка заклинаний. */
-export function SheetLists({ c, onEdit }: { c: Character; onEdit: (b: Block) => void }) {
+export function SheetLists({ c, s: sheet, onEdit }: { c: Character; s: DerivedSheet; onEdit: (b: Block) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'ru' | 'en';
   const loc = (l?: Localized) => l?.[lang] ?? l?.en ?? l?.ru ?? '';
@@ -65,7 +67,7 @@ export function SheetLists({ c, onEdit }: { c: Character; onEdit: (b: Block) => 
             <div key={lvl}>
               <h3>{lvl === 0 ? t('sheet.cantrips') : t('sheet.slotLevel', { level: lvl })}</h3>
               <ul className="list entries">
-                {byLevel.get(lvl)!.map((s) => <SpellRow key={s.id} s={s} label={loc(s.entry.name)} />)}
+                {byLevel.get(lvl)!.map((s) => <SpellRow key={s.id} s={s} label={loc(s.entry.name)} uses={sheet.spellUses[s.id]} />)}
               </ul>
             </div>
           ))
@@ -87,7 +89,7 @@ function FeatureRow({ f, label: stored, sub }: { f: Feature; label: string; sub:
   );
 }
 
-function SpellRow({ s, label: stored }: { s: SpellEntry; label: string }) {
+function SpellRow({ s, label: stored, uses }: { s: SpellEntry; label: string; uses?: DerivedSheet['spellUses'][string] }) {
   const label = useEntryLabel(s.entry, 'spells') || stored;
   const { t } = useTranslation();
   const mutate = useSheet((x) => x.mutate);
@@ -112,6 +114,19 @@ function SpellRow({ s, label: stored }: { s: SpellEntry; label: string }) {
         <EntryText entry={s.entry} kind="spells" />
         {record?.higher && <><p><strong>{t('srd.higher')}</strong></p><EntryText entry={{ ...s.entry, text: record.higher }} kind="spells" noNote /></>}
       </details>
+      {uses && s.freeUses && (
+        <span className="free-uses" title={t('spell.freeUsesHint', { left: Math.max(0, uses.max - uses.used), max: uses.max, recharge: t(`recharge.${s.freeUses.recharge}`) })}>
+          <span className="free-uses-label">
+            {t('spell.free')}{s.freeUses.from ? ` · ${s.freeUses.from}` : ''}
+            <span className="muted"> {Math.max(0, uses.max - uses.used)}/{uses.max}</span>
+          </span>
+          {uses.error ? <span className="warn small">{t('edit.formulaError')}</span> : (
+            <Pips total={uses.max} used={Math.min(uses.max, uses.used)} label={`${label}: ${t('spell.free')}`}
+              onChange={(u) => mutate((d) => { const x = d.spells.find((y) => y.id === s.id); if (x?.freeUses) x.freeUses.used = Math.max(0, u); },
+                { key: 'toast.freeUse', params: { name: label, left: Math.max(0, uses.max - Math.max(0, u)), max: uses.max } })} />
+          )}
+        </span>
+      )}
     </li>
   );
 }

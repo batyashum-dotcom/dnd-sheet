@@ -5,6 +5,7 @@ import raw24 from '../content/srd/data/2024.json';
 import ru24 from '../content/srd/data/2024.ru.json';
 import { buildSrd, type RawSrd, type RawSrdRu } from '../content/srd';
 import { buildCharacter, finalScores, missingChoices, newDraft, type CreationDraft } from './creation';
+import { deriveSheet } from './derive';
 import { classSpellCounts, maxSpellLevel, pickedSpells, spellChoices } from './creationSpells';
 
 const srd14 = buildSrd(raw14 as unknown as RawSrd, ru14 as unknown as RawSrdRu);
@@ -63,7 +64,8 @@ describe('выбор при создании', () => {
     const p = picks(d);
     expect(p.map((x) => [x.key, x.choose, x.lists])).toEqual([['feat:bg:cantrips', 2, ['wizard']], ['feat:bg:spells', 1, ['wizard']]]);
     const c = buildCharacter({ ...d, spells: { 'feat:bg:cantrips': ['fire-bolt', 'light'], 'feat:bg:spells': ['shield'] } }, srd24, 'ru');
-    expect(c.spells.find((s) => s.entry.ref?.id === 'shield')).toMatchObject({ prepared: true, alwaysPrepared: true });
+    expect(c.spells.find((s) => s.entry.ref?.id === 'shield')).toMatchObject({ prepared: true, alwaysPrepared: true, freeUses: { max: '1', used: 0, recharge: 'long' } });
+    expect(c.spells.find((s) => s.entry.ref?.id === 'fire-bolt')!.freeUses).toBeUndefined();
   });
 
   it('2024 человек с «Посвящённым в магию» через Универсальность: сначала список', () => {
@@ -81,5 +83,15 @@ describe('выбор при создании', () => {
     expect(picks(d)).toEqual([]);
     const c = buildCharacter(d, srd14, 'ru');
     expect(c.spells.map((s) => s.entry.ref?.id)).toContain('thaumaturgy');
+  });
+
+  it('заклинания рас без ячейки: тифлинг 2014 на 5-м, лесной гном 2024 — БМ раз', () => {
+    const tief = buildCharacter(draft14({ speciesId: 'tiefling', level: 5, cls: { kind: 'catalog', key: 'fighter' } }), srd14, 'ru');
+    expect(tief.spells.filter((s) => s.freeUses).map((s) => s.entry.ref?.id).sort()).toEqual(['darkness', 'hellish-rebuke']);
+    const gnome = buildCharacter(draft24({ speciesId: 'gnome', subspeciesId: 'gnomish-lineage-forest-gnome', level: 5, cls: { kind: 'catalog', key: 'fighter' } }), srd24, 'ru');
+    const swa = gnome.spells.find((s) => s.entry.ref?.id === 'speak-with-animals')!;
+    expect(swa.freeUses).toMatchObject({ max: 'PB', recharge: 'long' });
+    expect(deriveSheet(gnome).spellUses[swa.id]!.max).toBe(3);
+    expect(gnome.spells.find((s) => s.entry.ref?.id === 'minor-illusion')!.freeUses).toBeUndefined();
   });
 });

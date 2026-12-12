@@ -8,6 +8,7 @@ import { ABILITY_ABBR, proficiencyBonus, totalLevel } from './core';
 import { deriveSheet } from './derive';
 import { averageHitDie } from './hp';
 import { spellSlots } from './spellcasting';
+import { missingSpeciesSpells, speciesSpellEntry, type SpeciesSpell } from './speciesSpells';
 
 /** Мастер повышения уровня (§4.7.1): чистые функции предпросмотра и применения. */
 
@@ -62,6 +63,8 @@ export interface LevelUpPreview {
   over20: boolean;
   /** Умения класса/подкласса из SRD, которые добавятся (пусто без справочника). */
   features: SrdFeature[];
+  /** Заклинания расы, положенные на новом уровне персонажа (Адское наследие, линии эльфов…). */
+  speciesSpells: SpeciesSpell[];
 }
 
 const pick = (l: Localized, lang: 'ru' | 'en') => l[lang] ?? l.en ?? l.ru ?? '';
@@ -122,7 +125,11 @@ function bumpLevel(c: Character, choice: LevelUpChoice): { next: Character; cl: 
   return { next: { ...c, classes }, cl: updated, def, isNew };
 }
 
-export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd): LevelUpPreview {
+/** Справочник для заклинаний расы: тот, что подходит к редакции расы персонажа. */
+const speciesSrdFor = (c: Character, ...srds: (Srd | undefined)[]) =>
+  srds.find((x) => x && c.info.species?.ref && x.source === c.info.species.ref.source);
+
+export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd, speciesSrd?: Srd): LevelUpPreview {
   const before = deriveSheet(c);
   const { next, cl, def, isNew } = bumpLevel(c, choice);
   const after = deriveSheet(next);
@@ -207,6 +214,10 @@ export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd): 
     saves: def && isNew && isFirstClass ? [...def.saves] : undefined,
     over20: totalLevel(next) > 20,
     features,
+    speciesSpells: (() => {
+      const ssrd = speciesSrdFor(c, speciesSrd, srd);
+      return ssrd ? missingSpeciesSpells(c, ssrd, totalLevel(next)) : [];
+    })(),
   };
 }
 
@@ -214,8 +225,8 @@ export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd): 
  * Применить повышение. Возвращает нового персонажа; снимок перед этим делает вызывающий.
  * Текущие хиты растут на прирост максимума (персонаж не «теряет» хиты от повышения).
  */
-export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | 'en', srd?: Srd): Character {
-  const p = previewLevelUp(c, choice, srd);
+export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | 'en', srd?: Srd, speciesSrd?: Srd): Character {
+  const p = previewLevelUp(c, choice, srd, speciesSrd);
   const { next, cl } = bumpLevel(c, choice);
   const className = pick(cl.entry.name, lang);
   const levelTag = `${className} ${cl.level}`;
@@ -265,6 +276,10 @@ export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | '
         });
       }
     }
+
+    // Заклинания расы нового уровня (тифлинг: Адское возмездие на 3-м, Тьма на 5-м…).
+    const ssrd = speciesSrdFor(c, speciesSrd, srd);
+    if (ssrd) for (const x of p.speciesSpells) d.spells.push(speciesSpellEntry(ssrd, x, pick(c.info.species!.name, lang) || undefined));
 
     // Ресурсы классов (Ярость, Второе дыхание…) — добавляются и обновляются сами.
     syncClassResources(d.resources, d as Character, newId);

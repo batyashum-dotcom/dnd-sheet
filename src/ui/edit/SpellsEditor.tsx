@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { spellFromSrd } from '../../content/srd';
 import { newId } from '../../model/factory';
-import type { SpellEntry } from '../../model/schema';
+import { Recharge, type SpellEntry } from '../../model/schema';
+import { deriveSheet } from '../../rules';
 import { CheckField, ItemRow, NumField, Section, SelectField, TextField } from '../fields';
 import { SrdPicker } from '../SrdPicker';
 import { setLocalized, useEditor } from './context';
@@ -10,6 +11,7 @@ import { setLocalized, useEditor } from './context';
 export function SpellsEditor() {
   const { c, mutate, t, lang, loc } = useEditor();
   const [picker, setPicker] = useState(false);
+  const uses = useMemo(() => deriveSheet(c).spellUses, [c]);
   const edit = (id: string, fn: (s: SpellEntry) => void) =>
     mutate((d) => { const s = d.spells.find((x) => x.id === id); if (s) fn(s as SpellEntry); });
   const casters = c.classes.filter((cl) => cl.spellcasting && cl.spellcasting.progression !== 'none');
@@ -51,6 +53,24 @@ export function SpellsEditor() {
             <CheckField label={t('srd.conc')} checked={s.concentration} onChange={(v) => edit(s.id, (x) => { x.concentration = v; })} />
             <CheckField label={t('srd.ritual')} checked={s.ritual} onChange={(v) => edit(s.id, (x) => { x.ritual = v; })} />
           </div>
+          <div className="checks wide">
+            <CheckField label={t('edit.freeUses')} checked={Boolean(s.freeUses)}
+              onChange={(v) => edit(s.id, (x) => { if (v) x.freeUses = { max: '1', used: 0, recharge: 'long' }; else delete x.freeUses; })} />
+          </div>
+          {s.freeUses && (
+            <>
+              <TextField label={t('edit.freeMax')} value={s.freeUses.max} placeholder="1, PB, CHA_MOD"
+                onChange={(v) => edit(s.id, (x) => { if (x.freeUses) x.freeUses.max = v; })} />
+              <SelectField label={t('edit.recharge')} value={s.freeUses.recharge} className="short"
+                options={Recharge.options.map((o) => ({ value: o, label: t(`recharge.${o}`) }))}
+                onChange={(v) => edit(s.id, (x) => { if (x.freeUses) x.freeUses.recharge = v; })} />
+              <TextField label={t('edit.freeFrom')} value={s.freeUses.from ?? ''} placeholder={t('edit.freeFromPh')}
+                onChange={(v) => edit(s.id, (x) => { if (x.freeUses) x.freeUses.from = v || undefined; })} />
+              <span className={uses[s.id]?.error ? 'warn small' : 'muted small'}>
+                {uses[s.id]?.error ? `${t('edit.formulaError')}: ${uses[s.id]!.error}` : `= ${uses[s.id]?.max ?? 0}`}
+              </span>
+            </>
+          )}
           <TextField label={t('edit.note')} wide value={s.note ?? ''} placeholder={t('edit.spellNotePh')}
             onChange={(v) => edit(s.id, (x) => { x.note = v || undefined; })} />
         </ItemRow>

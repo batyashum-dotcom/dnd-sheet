@@ -71,7 +71,7 @@ interface SheetState {
   takeSnapshot: (label: string) => Promise<void>;
   restoreSnapshot: (snapshotId: string) => Promise<void>;
   /** Мастер уровня: автоснимок, затем повышение отдельным шагом отмены. */
-  levelUp: (choice: LevelUpChoice, lang: 'ru' | 'en', srd?: Srd) => Promise<void>;
+  levelUp: (choice: LevelUpChoice, lang: 'ru' | 'en', srd?: Srd, speciesSrd?: Srd) => Promise<void>;
   /** Смена базовой редакции: сначала автоснимок (§4.16). */
   changeEdition: (edition: Edition) => Promise<void>;
   damage: (n: number) => void;
@@ -275,11 +275,11 @@ export const useSheet = create<SheetState>((set, get) => {
       await repo.snapshot(c, `Перед сменой редакции ${c.baseEdition} → ${edition}`, true);
       edit((x) => ({ ...x, baseEdition: edition }));
     },
-    levelUp: async (choice, lang, srd) => {
+    levelUp: async (choice, lang, srd, speciesSrd) => {
       await get().flush();
       const c = get().current;
       if (!c) return;
-      const next = applyLevelUp(c, choice, lang, srd);
+      const next = applyLevelUp(c, choice, lang, srd, speciesSrd);
       const total = next.classes.reduce((sum, cl) => sum + cl.level, 0);
       await repo.snapshot(c, lang === 'ru' ? `Перед повышением до ${total} уровня` : `Before leveling up to ${total}`, true);
       edit(() => next, { key: 'toast.levelUp', params: { level: total } });

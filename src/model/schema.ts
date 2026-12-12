@@ -185,6 +185,17 @@ export const SpellEntry = z.object({
   ritual: z.boolean().default(false),
   /** Комментарий игрока к заклинанию. */
   note: z.string().optional(),
+  /**
+   * Сотворение без ячейки N раз (черта, раса, предмет, умение класса):
+   * максимум — число или формула (PB, CHA_MOD…), восстановление на отдыхе.
+   */
+  freeUses: z.object({
+    max: z.string(),
+    used: z.number().int().min(0).default(0),
+    recharge: Recharge,
+    /** Откуда: «Посвящённый в магию», «Кольцо…» — подпись к отметкам. */
+    from: z.string().optional(),
+  }).optional(),
 });
 export type SpellEntry = z.infer<typeof SpellEntry>;
 
@@ -207,6 +218,8 @@ export const Character = z.object({
     xp: z.number().int().min(0).optional(),
     size: Size.default('medium'),
     species: Entry.optional(),
+    /** Подраса (2014) или линия/наследие (2024) из SRD — по ней добавляются заклинания на 3-м и 5-м уровне. */
+    subspecies: Entry.optional(),
     background: Entry.optional(),
     /** Портрет: квадрат, data URL (JPEG/WebP), не больше ~200 КБ (§4.2). Входит в экспорт. */
     portrait: z.string().regex(/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/).max(300_000).optional(),

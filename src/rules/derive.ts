@@ -65,6 +65,8 @@ export interface DerivedSheet {
   unarmed: UnarmedStrike;
   encumbrance: Encumbrance;
   resources: ResourceResult[];
+  /** Заклинания без ячейки по id заклинания. */
+  spellUses: Record<string, ResourceResult>;
   /** Сл спасброска Телосложения для поддержания концентрации при уроне. */
   concentrationDC: (damage: number) => number;
 }
@@ -234,6 +236,17 @@ function derive(c: Character): DerivedSheet {
     }
   });
 
+  // Заклинания без ячейки: сколько раз можно (формула) и сколько потрачено.
+  const spellUses: Record<string, ResourceResult> = {};
+  for (const sp of c.spells) {
+    if (!sp.freeUses) continue;
+    try {
+      spellUses[sp.id] = { id: sp.id, max: Math.max(0, evaluateFormula(sp.freeUses.max, scope)), used: sp.freeUses.used };
+    } catch (e) {
+      spellUses[sp.id] = { id: sp.id, max: 0, used: sp.freeUses.used, error: e instanceof FormulaError ? e.message : String(e) };
+    }
+  }
+
   const hpMax = maxHp(c, mods.con, ex.hpMaxHalved);
   const concentrationCap = ruleEdition(c, 'concentrationDC') === '2024';
 
@@ -261,6 +274,7 @@ function derive(c: Character): DerivedSheet {
     unarmed: unarmedStrike(c, ruleEdition(c, 'unarmedStrike'), mods, pb, ex.d20Penalty, monkOf(c)),
     encumbrance: enc,
     resources,
+    spellUses,
     concentrationDC: (damage) => {
       const dc = Math.max(10, Math.floor(damage / 2));
       return concentrationCap ? Math.min(30, dc) : dc;

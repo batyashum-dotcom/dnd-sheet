@@ -21,6 +21,7 @@ export function shortRest(c: Character, hitDiceSpent: Record<number, number> = {
     hp: { ...c.hp, hitDiceUsed: used, current: Math.min(maxHp, c.hp.current + Math.max(0, hpGained)) },
     pactSlotsUsed: 0,
     resources: c.resources.map((r) => (r.recharge === 'short' ? { ...r, used: 0 } : r)),
+    spells: c.spells.map((x) => (x.freeUses?.recharge === 'short' && x.freeUses.used ? { ...x, freeUses: { ...x.freeUses, used: 0 } } : x)),
   };
 }
 
@@ -53,6 +54,7 @@ export function longRest(c: Character, maxHp: number): Character {
     slotsUsed: {},
     pactSlotsUsed: 0,
     resources: c.resources.map((r) => (r.recharge === 'manual' ? r : { ...r, used: 0 })),
+    spells: c.spells.map((x) => (x.freeUses && x.freeUses.recharge !== 'manual' && x.freeUses.used ? { ...x, freeUses: { ...x.freeUses, used: 0 } } : x)),
   };
 }
 
@@ -103,6 +105,11 @@ export interface RestSummary {
   deathSavesReset: boolean;
 }
 
+const withSuffix = (n: Localized): Localized => ({
+  ...(n.ru || n.en ? { ru: `${n.ru ?? n.en} (без ячейки)` } : {}),
+  ...(n.en || n.ru ? { en: `${n.en ?? n.ru} (no slot)` } : {}),
+});
+
 /** Что изменится при отдыхе: сравнение персонажа до и после (для предпросмотра). */
 export function restSummary(before: Character, after: Character): RestSummary {
   const hdAfter = new Map(hitDice(after).map((h) => [h.die, h.available]));
@@ -116,7 +123,11 @@ export function restSummary(before: Character, after: Character): RestSummary {
     pactRestored: before.pactSlotsUsed - after.pactSlotsUsed,
     resources: before.resources
       .filter((r) => r.used > (after.resources.find((x) => x.id === r.id)?.used ?? r.used))
-      .map((r) => r.name),
+      .map((r) => r.name)
+      // Заклинания без ячейки: «Огненный снаряд (без ячейки)».
+      .concat(before.spells
+        .filter((x) => (x.freeUses?.used ?? 0) > (after.spells.find((y) => y.id === x.id)?.freeUses?.used ?? 0))
+        .map((x) => withSuffix(x.entry.name))),
     exhaustion: [exhaustionLevel(before), exhaustionLevel(after)],
     deathSavesReset: (ds.successes > 0 || ds.failures > 0) && after.hp.deathSaves.successes === 0 && after.hp.deathSaves.failures === 0,
   };

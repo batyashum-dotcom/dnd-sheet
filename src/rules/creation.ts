@@ -237,6 +237,7 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
     // Происхождение
     if (sp && sameEdition) {
       x.info.species = { ref: ref(sp.id), edition: d.edition, name: speciesName(sp, sub) };
+      if (sub) x.info.subspecies = { ref: ref(sub.id), edition: d.edition, name: { ...sub.name } };
       x.info.size = d.size && sp.sizes.includes(d.size) ? d.size : (sp.sizes.includes('medium') ? 'medium' : sp.sizes[0] as Size);
       x.movement.walk = Math.max(sp.speed, ...traitIds.map((id) => o!.traits[id]?.speed ?? 0));
     } else if (d.customSpecies?.trim()) {
@@ -303,17 +304,24 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
       ({ id: newId(), entry: { ref: ref(id), edition: d.edition, name: { ...name } }, origin, ...(origin === 'feat' ? { level: 1 } : {}) });
     for (const id of traitIds) {
       const t = o.traits[id]!;
+      const speciesLabel = pick(x.info.species?.name, lang) || undefined;
+      // Заклинания рас: заговоры — как обычно; с 1-го круга — раз в день без ячейки.
+      const addSpell = (sid: string, uses?: string) => {
+        const s = sameEdition.byId.spells.get(sid);
+        if (!s || x.spells.some((e) => e.entry.ref?.id === sid)) return;
+        const free = uses ?? (s.level > 0 ? '1' : undefined);
+        x.spells.push({
+          ...spellFromSrd(sameEdition, s), prepared: true, alwaysPrepared: true,
+          ...(free ? { freeUses: { max: free, used: 0, recharge: 'long' as const, ...(speciesLabel ? { from: speciesLabel } : {}) } } : {}),
+        });
+      };
       if (t.spell) {
-        const s = sameEdition.byId.spells.get(t.spell);
-        if (s) x.spells.push({ ...spellFromSrd(sameEdition, s), prepared: true, alwaysPrepared: true });
+        addSpell(t.spell);
         continue;
       }
       x.features.push(feature(originRef.trait(id), t.name, 'species'));
-      // Заговор, который черта даёт без выбора (Тёмное наследие, Высший эльф 2024…).
-      for (const sid of FIXED_TRAIT_SPELLS[id] ?? []) {
-        const s = sameEdition.byId.spells.get(sid);
-        if (s && !x.spells.some((e) => e.entry.ref?.id === sid)) x.spells.push({ ...spellFromSrd(sameEdition, s), prepared: true, alwaysPrepared: true });
-      }
+      // Заклинания, которые черта даёт без выбора (Адское наследие, Высший эльф 2024, лесной гном…).
+      for (const f of FIXED_TRAIT_SPELLS[id] ?? []) if ((f.level ?? 1) <= d.level) addSpell(f.id, f.uses);
     }
     // Предыстория: умение (2014) или черта происхождения (2024).
     if (bg?.feature) x.features.push(feature(originRef.background(bg.id), bg.feature.name, 'background'));
@@ -337,8 +345,12 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
         if (p.cantrips) e.prepared = true;
         // Волшебник: в книге больше, чем подготовлено, — подготовлены первые выбранные.
         else if (p.source === 'class') e.prepared = p.prepared === undefined || n < p.prepared;
-        // Заклинание черты всегда подготовлено.
-        else { e.prepared = true; e.alwaysPrepared = true; }
+        // Заклинание черты всегда подготовлено и раз в день творится без ячейки («Посвящённый в магию»).
+        else {
+          e.prepared = true;
+          e.alwaysPrepared = true;
+          e.freeUses = { max: '1', used: 0, recharge: 'long', from: pick(p.label, lang) };
+        }
         x.spells.push(e);
       });
     }

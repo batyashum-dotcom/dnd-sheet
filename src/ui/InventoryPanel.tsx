@@ -69,7 +69,7 @@ export function InventoryPanel({ c, s, onEdit }: { c: Character; s: DerivedSheet
         if (!items.length) return null;
         return (
           <div key={l} className="inv-group">
-            <h3>{t(`location.${l}`)} <span className="muted small">{fmt(groupWeight(l))} lb</span></h3>
+            <h3>{t(`location.${l}`)} <span className="muted small">{fmt(groupWeight(l))} {t('sheet.lb')}</span></h3>
             <ul className="list inv-items">
               {items.map((it) => {
                 const fx = c.modifiers.filter((m) => m.sourceId === it.id);

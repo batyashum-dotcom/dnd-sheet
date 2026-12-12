@@ -461,3 +461,9 @@ summary .entry-note { margin-left: 1.2em; }
 .list li.spell-option { flex-wrap: wrap; }
 .spell-option .check { min-height: 40px; }
 .spell-option .srd-detail { flex-basis: 100%; }
+
+/* --- Заклинания без ячейки --- */
+.list.entries li:has(.free-uses) { flex-wrap: wrap; }
+.free-uses { flex-basis: 100%; display: flex; align-items: center; gap: 8px; padding-left: 26px; font-size: .85rem; }
+.free-uses-label { color: var(--gold); }
+.free-uses .pip { min-width: 26px; min-height: 26px; width: 26px; height: 26px; }

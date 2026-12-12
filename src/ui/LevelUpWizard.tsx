@@ -46,6 +46,8 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
     ? c.classes.find((x) => x.id === mode.classId)?.entry.edition ?? c.baseEdition
     : edition;
   const srd = useSrd(classEdition);
+  // Заклинания расы берутся из справочника редакции расы (может отличаться от редакции класса).
+  const speciesSrd = useSrd(c.info.species?.edition ?? classEdition);
 
   const classKey = mode.kind === 'existing'
     ? c.classes.find((x) => x.id === mode.classId)?.entry.ref?.id
@@ -72,7 +74,7 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
     skipFeatures: skipped,
     addProficiencies: addProfs,
   };
-  const p = useMemo(() => previewLevelUp(c, choice, srd), [c, srd, JSON.stringify(choice)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const p = useMemo(() => previewLevelUp(c, choice, srd, speciesSrd), [c, srd, speciesSrd, JSON.stringify(choice)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rollInvalid = hpMode === 'roll' && !p.isFirstClass && !(Number.isInteger(rollValue) && rollValue >= 1 && rollValue <= p.hp.dieMax);
   const customInvalid = mode.kind === 'new' && key === 'custom' && !customName.trim();
@@ -193,6 +195,20 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
             </ul>
           </>
         )}
+        {p.speciesSpells.length > 0 && (
+          <>
+            <h3>{t('levelUp.speciesSpells', { species: loc(c.info.species?.name) })}</h3>
+            <ul className="list">
+              {p.speciesSpells.map((x) => (
+                <li key={x.spell.id}>
+                  ✦ {loc(x.spell.name)}
+                  <span className="muted small">{x.spell.level === 0 ? t('srd.cantrip') : t('sheet.slotLevel', { level: x.spell.level })}
+                    {x.uses ? ` · ${t('levelUp.freeUses', { n: x.uses === 'PB' ? t('levelUp.pbTimes') : x.uses })}` : ''}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {p.newSpellLevel && <p className="hl">✦ {t('levelUp.newSpellLevel', { level: p.newSpellLevel })}</p>}
       </div>
 
@@ -266,7 +282,7 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
       <div className="row">
         <button className="primary" disabled={busy || rollInvalid || customInvalid} onClick={async () => {
           setBusy(true);
-          await levelUp(choice, lang, srd);
+          await levelUp(choice, lang, srd, speciesSrd);
           onClose();
         }}>{t('levelUp.apply')}</button>
         <button onClick={onClose}>{t('list.cancel')}</button>

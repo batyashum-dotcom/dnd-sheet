@@ -202,3 +202,14 @@ describe('мастер отдыха', () => {
     expect(deriveSheet(r).hp.max.value).toBeGreaterThan(deriveSheet(c).hp.max.value);
   });
 });
+
+describe('заклинания без ячейки и отдых', () => {
+  const spell = (id: string, recharge: 'short' | 'long' | 'manual') =>
+    ({ id, entry: { edition: '2024' as const, name: { ru: id } }, level: 1, prepared: true, alwaysPrepared: true, concentration: false, ritual: false, freeUses: { max: '1', used: 1, recharge } });
+  const c = char('2024', { classes: [cls('wizard', 3)], spells: [spell('a', 'short'), spell('b', 'long'), spell('c', 'manual')] });
+  it('короткий отдых — только «короткие», длинный — все, кроме ручных', () => {
+    expect(shortRest(c).spells.map((s) => s.freeUses?.used)).toEqual([0, 1, 1]);
+    expect(longRest(c, 10).spells.map((s) => s.freeUses?.used)).toEqual([0, 0, 1]);
+    expect(restSummary(c, longRest(c, 10)).resources.map((r) => r.ru)).toEqual(['a (без ячейки)', 'b (без ячейки)']);
+  });
+});

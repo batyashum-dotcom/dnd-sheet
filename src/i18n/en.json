@@ -223,7 +223,11 @@
     "note": "Comment",
     "spellNotePh": "Notes: “cast through the dagger”, “advantage vs undead”…",
     "itemNotePh": "Notes: crit on 19–20, +1d4 fire, aura of silence 3/day…",
-    "addClassResources": "Class resources ({{n}})"
+    "addClassResources": "Class resources ({{n}})",
+    "freeUses": "Can be cast without a slot N times",
+    "freeMax": "Times (number or formula)",
+    "freeFrom": "Source",
+    "freeFromPh": "feat, species, item…"
   },
   "size": {
     "tiny": "Tiny",
@@ -412,7 +416,8 @@
     "noteSaved": "Note saved: {{name}}",
     "inspirationGained": "Inspiration gained (now {{n}})",
     "inspirationUsed": "Inspiration used ({{n}} left)",
-    "classResources": "Class resources added: {{n}}"
+    "classResources": "Class resources added: {{n}}",
+    "freeUse": "{{name}}: no slot, {{left}}/{{max}} left"
   },
   "snapshots": {
     "title": "Snapshots",
@@ -471,7 +476,10 @@
     "subclassOther": "Other subclass (type a name)…",
     "newFeatures": "New features",
     "fromSubclass": "subclass",
-    "featuresSrdHint": "Checked SRD features are added to the sheet; read them under Features. Mark choices inside features (fighting style, expertise) in the editor."
+    "featuresSrdHint": "Checked SRD features are added to the sheet; read them under Features. Mark choices inside features (fighting style, expertise) in the editor.",
+    "speciesSpells": "Species spells ({{species}})",
+    "freeUses": "{{n}}× per long rest without a slot",
+    "pbTimes": "PB"
   },
   "origin": {
     "class": "Class",
@@ -484,7 +492,9 @@
   },
   "spell": {
     "prepared": "Prepared",
-    "always": "Always prepared"
+    "always": "Always prepared",
+    "free": "No slot",
+    "freeUsesHint": "Cast without a slot: {{left}} of {{max}} left. Recharge: {{recharge}}."
   },
   "srd": {
     "fromSrd": "From SRD",
