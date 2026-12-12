@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { itemFromSrd, type Srd, type SrdItem } from '../../content/srd';
 import { buildMagicItem, magicPlan, needsSetup } from '../../content/srd/magic';
 import { itemKind, newItem, type ItemKind } from '../../model/factory';
-import type { Item, Modifier } from '../../model/schema';
+import type { Item, Modifier, SpellEntry } from '../../model/schema';
+import { itemCharges, itemSpells } from '../../content/srd/itemSpells';
+import { useSrd } from '../useSrd';
 import { deriveSheet } from '../../rules';
 import { CheckField, ItemRow, NumField, Section, SelectField, TextField } from '../fields';
 import { SrdPicker } from '../SrdPicker';
@@ -30,9 +32,11 @@ export function InventoryEditor() {
     });
 
   const [setup, setSetup] = useState<{ srd: Srd; item: SrdItem } | null>(null);
-  const addMagic = ({ item, modifiers }: { item: Item; modifiers: Modifier[] }) =>
-    mutate((d) => { d.inventory.push(item); d.modifiers.push(...modifiers); },
-      { key: modifiers.length ? 'toast.addedMagic' : 'toast.added', params: { name: loc(item.entry.name), n: modifiers.length } });
+  const addMagic = ({ item, modifiers, spells }: { item: Item; modifiers: Modifier[]; spells: SpellEntry[] }) =>
+    mutate((d) => { d.inventory.push(item); d.modifiers.push(...modifiers); d.spells.push(...spells); },
+      spells.length
+        ? { key: 'toast.addedItemSpells', params: { name: loc(item.entry.name), n: spells.length } }
+        : { key: modifiers.length ? 'toast.addedMagic' : 'toast.added', params: { name: loc(item.entry.name), n: modifiers.length } });
 
   const add = (kind: ItemKind) => {
     const it = newItem(c.baseEdition, kind);
@@ -92,8 +96,9 @@ export function InventoryEditor() {
             // Без вопроса: удаление отменяется из тоста или Cmd+Z.
             mutate((d) => {
               d.inventory = d.inventory.filter((x) => x.id !== it.id);
-              // Модификаторы от удалённого предмета больше ни к чему не привязаны.
+              // Модификаторы и заклинания удалённого предмета больше ни к чему не привязаны.
               d.modifiers = d.modifiers.filter((m) => m.sourceId !== it.id);
+              d.spells = d.spells.filter((x) => x.item?.id !== it.id);
             }, { key: 'toast.removed', params: { name: loc(it.entry.name) || t('edit.item') } });
           }}>
             <TextField label={t(`itemKind.${kind}`)} value={loc(it.entry.name)} onChange={(v) => edit(it.id, (x) => setLocalized(x.entry.name, lang, v))} />
@@ -134,6 +139,11 @@ export function InventoryEditor() {
                   </div>
                 )}
                 {it.weapon && <WeaponFields item={it} edit={(fn) => edit(it.id, fn)} />}
+                <div className="grid">
+                  <NumField label={t('edit.chargesMax')} value={it.charges?.max} min={0} max={99} allowEmpty className="short"
+                    onChange={(v) => edit(it.id, (x) => { if (!v) delete x.charges; else x.charges = { max: v, used: Math.min(x.charges?.used ?? 0, v) }; })} />
+                </div>
+                <ItemSpellsButton item={it} />
               </div>
             )}
           </ItemRow>
@@ -141,6 +151,29 @@ export function InventoryEditor() {
       })}
       <p className="muted small">{t('edit.inventoryHint')}</p>
     </Section>
+  );
+}
+
+/**
+ * Предмет из SRD, добавленный раньше (или чьи заклинания удалили): кнопка добавляет
+ * заклинания, которые из него сотворяются. Показывается, только если их нет в листе.
+ */
+function ItemSpellsButton({ item }: { item: Item }) {
+  const { c, mutate, t, lang, loc } = useEditor();
+  const srd = useSrd(item.entry.ref ? item.entry.edition : undefined);
+  const raw = srd && item.entry.ref?.source === srd.source ? srd.byId.items.get(item.entry.ref.id) : undefined;
+  if (!srd || !raw || c.spells.some((x) => x.item?.id === item.id)) return null;
+  const spells = itemSpells(srd, raw, item, lang);
+  if (!spells.length) return null;
+  const charges = itemCharges(srd, raw);
+  return (
+    <button onClick={() => mutate((d) => {
+      d.spells.push(...spells);
+      const x = d.inventory.find((y) => y.id === item.id);
+      if (x && !x.charges && charges) x.charges = charges;
+    }, { key: 'toast.addedItemSpells', params: { name: loc(item.entry.name), n: spells.length } })}>
+      ✦ {t('edit.addItemSpells', { n: spells.length })}
+    </button>
   );
 }
 

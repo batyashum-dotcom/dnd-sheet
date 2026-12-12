@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Srd, SrdItem } from '../../content/srd';
 import { buildMagicItem, magicPlan } from '../../content/srd/magic';
-import type { Item, Localized, Modifier } from '../../model/schema';
+import type { Localized } from '../../model/schema';
 import { EntryText } from '../SrdText';
 import { useModifierSummary } from './ModifiersEditor';
 
@@ -11,7 +11,7 @@ import { useModifierSummary } from './ModifiersEditor';
  * какое оружие?) или разновидность (Пояс силы великана — какого?).
  */
 export function MagicItemSetup({ srd, item, onAdd, onCancel }: {
-  srd: Srd; item: SrdItem; onAdd: (r: { item: Item; modifiers: Modifier[] }) => void; onCancel: () => void;
+  srd: Srd; item: SrdItem; onAdd: (r: ReturnType<typeof buildMagicItem>) => void; onCancel: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'ru' | 'en';

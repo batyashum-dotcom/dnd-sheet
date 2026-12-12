@@ -227,7 +227,12 @@
     "freeUses": "Can be cast without a slot N times",
     "freeMax": "Times (number or formula)",
     "freeFrom": "Source",
-    "freeFromPh": "feat, species, item…"
+    "freeFromPh": "feat, species, item…",
+    "addItemSpells": "Add item spells ({{n}})",
+    "chargesMax": "Charges (max)",
+    "fromItem": "From item",
+    "itemCost": "Charges per cast",
+    "itemDc": "Item DC"
   },
   "size": {
     "tiny": "Tiny",
@@ -417,7 +422,9 @@
     "inspirationGained": "Inspiration gained (now {{n}})",
     "inspirationUsed": "Inspiration used ({{n}} left)",
     "classResources": "Class resources added: {{n}}",
-    "freeUse": "{{name}}: no slot, {{left}}/{{max}} left"
+    "freeUse": "{{name}}: no slot, {{left}}/{{max}} left",
+    "itemCast": "{{name}} from {{item}}: −{{n}}, {{left}}/{{max}} left",
+    "addedItemSpells": "Added: {{name}}. Item spells: {{n}}"
   },
   "snapshots": {
     "title": "Snapshots",
@@ -494,7 +501,21 @@
     "prepared": "Prepared",
     "always": "Always prepared",
     "free": "No slot",
-    "freeUsesHint": "Cast without a slot: {{left}} of {{max}} left. Recharge: {{recharge}}."
+    "freeUsesHint": "Cast without a slot: {{left}} of {{max}} left. Recharge: {{recharge}}.",
+    "itemDc": "DC {{dc}}",
+    "itemAttack": "attack +{{n}}",
+    "atWill": "at will",
+    "itemCost_one": "{{count}} charge",
+    "itemCost_other": "{{count}} charges",
+    "castFromItem_one": "Cast (−{{count}} charge)",
+    "castFromItem_other": "Cast (−{{count}} charges)",
+    "itemCharges": "{{left}}/{{max}} left",
+    "item": {
+      "notEquipped": "item not equipped",
+      "notAttuned": "requires attunement"
+    },
+    "castLevel": "Cast at level {{level}}",
+    "castLevelTag": "L{{level}}"
   },
   "srd": {
     "fromSrd": "From SRD",

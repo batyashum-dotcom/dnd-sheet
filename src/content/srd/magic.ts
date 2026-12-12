@@ -1,5 +1,6 @@
 import { newId } from '../../model/factory';
-import { Modifier, type Item, type Localized } from '../../model/schema';
+import { Modifier, type Item, type Localized, type SpellEntry } from '../../model/schema';
+import { itemCharges, itemSpells } from './itemSpells';
 import { itemFromSrd, type Srd, type SrdItem } from './index';
 
 /**
@@ -151,7 +152,7 @@ const join = (a: Localized, b: Localized, fmt: (x: string, y: string) => string)
  * Предмет и его модификаторы. Основа даёт характеристики оружия/доспеха;
  * бонус «+N» — в бонус атаки оружия или в КД доспеха.
  */
-export function buildMagicItem(srd: Srd, i: SrdItem, lang: 'ru' | 'en', choice: { baseId?: string; variantId?: string } = {}): { item: Item; modifiers: Modifier[] } {
+export function buildMagicItem(srd: Srd, i: SrdItem, lang: 'ru' | 'en', choice: { baseId?: string; variantId?: string } = {}): { item: Item; modifiers: Modifier[]; spells: SpellEntry[] } {
   const plan = magicPlan(srd, i);
   const item = itemFromSrd(srd, i, lang);
   const baseItem = plan.base ? (plan.bases.find((b) => b.id === choice.baseId) ?? (plan.bases.length === 1 ? plan.bases[0] : undefined)) : undefined;
@@ -176,5 +177,7 @@ export function buildMagicItem(srd: Srd, i: SrdItem, lang: 'ru' | 'en', choice: 
 
   const label = item.entry.name[lang] ?? item.entry.name.en ?? item.entry.name.ru ?? '';
   const modifiers = [...plan.fx, ...(variant?.fx ?? [])].map((f) => Modifier.parse({ id: newId(), label, sourceId: item.id, ...f }));
-  return { item, modifiers };
+  // Посохи, жезлы, кольца… — заряды и заклинания, которые из них сотворяются.
+  if (!item.charges) { const charges = itemCharges(srd, i); if (charges) item.charges = charges; }
+  return { item, modifiers, spells: itemSpells(srd, i, item, lang) };
 }

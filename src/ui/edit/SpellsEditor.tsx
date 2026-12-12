@@ -71,6 +71,23 @@ export function SpellsEditor() {
               </span>
             </>
           )}
+          {c.inventory.length > 0 && (
+            <SelectField label={t('edit.fromItem')} value={s.item?.id ?? ''}
+              options={[{ value: '', label: '—' }, ...c.inventory.map((it) => ({ value: it.id, label: loc(it.entry.name) || '—' }))]}
+              onChange={(v) => edit(s.id, (x) => {
+                if (!v) { delete x.item; return; }
+                x.item = { ...(x.item ?? {}), id: v };
+                x.alwaysPrepared = true;
+              })} />
+          )}
+          {s.item && (
+            <NumField label={t('edit.itemCost')} value={s.item.cost} min={0} max={50} allowEmpty className="short"
+              onChange={(v) => edit(s.id, (x) => { if (!x.item) return; if (v) x.item.cost = v; else delete x.item.cost; })} />
+          )}
+          {s.item && (
+            <NumField label={t('edit.itemDc')} value={s.item.dc} min={1} max={30} allowEmpty className="short"
+              onChange={(v) => edit(s.id, (x) => { if (!x.item) return; if (v) x.item.dc = v; else delete x.item.dc; })} />
+          )}
           <TextField label={t('edit.note')} wide value={s.note ?? ''} placeholder={t('edit.spellNotePh')}
             onChange={(v) => edit(s.id, (x) => { x.note = v || undefined; })} />
         </ItemRow>

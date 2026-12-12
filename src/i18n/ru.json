@@ -233,7 +233,12 @@
     "freeUses": "Можно сотворить без ячейки N раз",
     "freeMax": "Сколько раз (число или формула)",
     "freeFrom": "Источник",
-    "freeFromPh": "черта, раса, предмет…"
+    "freeFromPh": "черта, раса, предмет…",
+    "addItemSpells": "Добавить заклинания предмета ({{n}})",
+    "chargesMax": "Заряды (макс.)",
+    "fromItem": "Из предмета",
+    "itemCost": "Зарядов за раз",
+    "itemDc": "Сл предмета"
   },
   "size": {
     "tiny": "Крошечный",
@@ -423,7 +428,9 @@
     "inspirationGained": "Вдохновение получено (теперь {{n}})",
     "inspirationUsed": "Вдохновение использовано (осталось {{n}})",
     "classResources": "Добавлены ресурсы классов: {{n}}",
-    "freeUse": "{{name}}: без ячейки, осталось {{left}}/{{max}}"
+    "freeUse": "{{name}}: без ячейки, осталось {{left}}/{{max}}",
+    "itemCast": "{{name}} из «{{item}}»: −{{n}}, осталось {{left}}/{{max}}",
+    "addedItemSpells": "Добавлено: {{name}}. Заклинаний предмета: {{n}}"
   },
   "snapshots": {
     "title": "Снимки",
@@ -504,7 +511,25 @@
     "prepared": "Подготовлено",
     "always": "Всегда подготовлено",
     "free": "Без ячейки",
-    "freeUsesHint": "Сотворить без ячейки: осталось {{left}} из {{max}}. Восстановление: {{recharge}}."
+    "freeUsesHint": "Сотворить без ячейки: осталось {{left}} из {{max}}. Восстановление: {{recharge}}.",
+    "itemDc": "Сл {{dc}}",
+    "itemAttack": "атака +{{n}}",
+    "atWill": "по желанию",
+    "itemCost_one": "{{count}} заряд",
+    "itemCost_few": "{{count}} заряда",
+    "itemCost_many": "{{count}} зарядов",
+    "itemCost_other": "{{count}} заряда",
+    "castFromItem_one": "Сотворить (−{{count}} заряд)",
+    "castFromItem_few": "Сотворить (−{{count}} заряда)",
+    "castFromItem_many": "Сотворить (−{{count}} зарядов)",
+    "castFromItem_other": "Сотворить (−{{count}} заряда)",
+    "itemCharges": "осталось {{left}}/{{max}}",
+    "item": {
+      "notEquipped": "предмет не надет",
+      "notAttuned": "нужна настройка"
+    },
+    "castLevel": "Сотворяется {{level}} уровнем",
+    "castLevelTag": "{{level}} ур."
   },
   "srd": {
     "fromSrd": "Из справочника",

@@ -196,6 +196,18 @@ export const SpellEntry = z.object({
     /** Откуда: «Посвящённый в магию», «Кольцо…» — подпись к отметкам. */
     from: z.string().optional(),
   }).optional(),
+  /**
+   * Заклинание магического предмета: доступно, пока предмет надет (и настроен, если нужно).
+   * cost — сколько зарядов предмета тратит сотворение (нет — по желанию или freeUses «до рассвета»);
+   * dc/attack — Сл и бонус атаки самого предмета; castLevel — каким уровнем сотворяется.
+   */
+  item: z.object({
+    id: z.string(),
+    cost: z.number().int().min(0).optional(),
+    dc: z.number().int().optional(),
+    attack: z.number().int().optional(),
+    castLevel: z.number().int().min(1).max(9).optional(),
+  }).optional(),
 });
 export type SpellEntry = z.infer<typeof SpellEntry>;
 

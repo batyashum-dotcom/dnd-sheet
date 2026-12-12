@@ -100,7 +100,7 @@ export function InventoryPanel({ c, s, onEdit }: { c: Character; s: DerivedSheet
                         </span>
                       )}
                       <span className="muted small inv-weight">{it.weight ? `${fmt(it.weight * it.quantity)} ${t('sheet.lb')}` : ''}</span>
-                      {(it.armor || it.weapon || fx.length > 0 || it.requiresAttunement) && (
+                      {(it.armor || it.weapon || fx.length > 0 || it.requiresAttunement || c.spells.some((x) => x.item?.id === it.id)) && (
                         <button className="small inv-equip" onClick={() => toggleEquip(it)} aria-pressed={it.location === 'equipped'}>
                           {t(it.location === 'equipped' ? 'inv.unequip' : 'inv.equip')}
                         </button>

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { Character, Feature, Localized, SpellEntry } from '../model/schema';
-import type { DerivedSheet } from '../rules';
+import { isSourceActive, type DerivedSheet } from '../rules';
 import { Pips } from './Pips';
 
 type FeatureGroup = 'class' | 'species' | 'background' | 'feat' | 'dm' | 'other';
@@ -14,6 +14,17 @@ export function SheetLists({ c, s: sheet, onEdit }: { c: Character; s: DerivedSh
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'ru' | 'en';
   const loc = (l?: Localized) => l?.[lang] ?? l?.en ?? l?.ru ?? '';
+  // Заклинание предмета: имя, заряды и доступно ли (предмет надет и настроен).
+  const itemOf = (sp: SpellEntry): ItemLink | undefined => {
+    if (!sp.item) return undefined;
+    const it = c.inventory.find((x) => x.id === sp.item!.id);
+    if (!it) return undefined;
+    const active = isSourceActive(c, it.id);
+    return {
+      id: it.id, name: loc(it.entry.name), charges: it.charges, active,
+      ...(active ? {} : { reason: it.location !== 'equipped' ? 'notEquipped' as const : 'notAttuned' as const }),
+    };
+  };
   const byLevel = new Map<number, SpellEntry[]>();
   for (const s of [...c.spells].sort((a, b) => loc(a.entry.name).localeCompare(loc(b.entry.name)))) {
     byLevel.set(s.level, [...(byLevel.get(s.level) ?? []), s]);
@@ -67,7 +78,7 @@ export function SheetLists({ c, s: sheet, onEdit }: { c: Character; s: DerivedSh
             <div key={lvl}>
               <h3>{lvl === 0 ? t('sheet.cantrips') : t('sheet.slotLevel', { level: lvl })}</h3>
               <ul className="list entries">
-                {byLevel.get(lvl)!.map((s) => <SpellRow key={s.id} s={s} label={loc(s.entry.name)} uses={sheet.spellUses[s.id]} />)}
+                {byLevel.get(lvl)!.map((s) => <SpellRow key={s.id} s={s} label={loc(s.entry.name)} uses={sheet.spellUses[s.id]} item={itemOf(s)} />)}
               </ul>
             </div>
           ))
@@ -89,14 +100,22 @@ function FeatureRow({ f, label: stored, sub }: { f: Feature; label: string; sub:
   );
 }
 
-function SpellRow({ s, label: stored, uses }: { s: SpellEntry; label: string; uses?: DerivedSheet['spellUses'][string] }) {
+interface ItemLink { id: string; name: string; charges?: { max: number; used: number }; active: boolean; reason?: 'notEquipped' | 'notAttuned' }
+
+function SpellRow({ s, label: stored, uses, item }: { s: SpellEntry; label: string; uses?: DerivedSheet['spellUses'][string]; item?: ItemLink }) {
   const label = useEntryLabel(s.entry, 'spells') || stored;
   const { t } = useTranslation();
   const mutate = useSheet((x) => x.mutate);
   const { record } = useSrdRecord(s.entry, 'spells');
   const togglable = s.level > 0 && !s.alwaysPrepared;
+  const cost = s.item?.cost ?? 0;
+  const left = item?.charges ? item.charges.max - item.charges.used : 0;
+  const castFromItem = () => mutate((d) => {
+    const x = d.inventory.find((y) => y.id === item!.id);
+    if (x?.charges) x.charges.used = Math.min(x.charges.max, x.charges.used + cost);
+  }, { key: 'toast.itemCast', params: { name: label, item: item!.name, n: cost, left: Math.max(0, left - cost), max: item!.charges?.max ?? 0 } });
   return (
-    <li>
+    <li className={item && !item.active ? 'inactive' : undefined}>
       {s.level > 0 && (
         <input type="checkbox" className="prep" checked={s.prepared || s.alwaysPrepared} disabled={!togglable}
           aria-label={t('spell.prepared')} title={s.alwaysPrepared ? t('spell.always') : t('spell.prepared')}
@@ -108,13 +127,31 @@ function SpellRow({ s, label: stored, uses }: { s: SpellEntry; label: string; us
           {label || '—'}
           {s.concentration && <em className="tag" title={t('srd.conc')}>{t('srd.concTag')}</em>}
           {s.ritual && <em className="tag" title={t('srd.ritual')}>{t('srd.ritualTag')}</em>}
+          {s.item?.castLevel && <em className="tag" title={t('spell.castLevel', { level: s.item.castLevel })}>{t('spell.castLevelTag', { level: s.item.castLevel })}</em>}
           {s.note && <span className="entry-note">{s.note}</span>}
         </summary>
         {record && <SpellFacts s={record} />}
         <EntryText entry={s.entry} kind="spells" />
         {record?.higher && <><p><strong>{t('srd.higher')}</strong></p><EntryText entry={{ ...s.entry, text: record.higher }} kind="spells" noNote /></>}
       </details>
-      {uses && s.freeUses && (
+      {item && (
+        <span className="item-spell">
+          <span className="free-uses-label">
+            ⚜ {item.name}
+            {s.item?.dc !== undefined && <span className="muted"> · {t('spell.itemDc', { dc: s.item.dc })}</span>}
+            {s.item?.attack !== undefined && <span className="muted"> · {t('spell.itemAttack', { n: s.item.attack })}</span>}
+            {!item.active
+              ? <span className="warn"> · {t(`spell.item.${item.reason}`)}</span>
+              : cost > 0
+                ? <span className="muted"> · {t('spell.itemCost', { count: cost })}{item.charges ? ` · ${t('spell.itemCharges', { left, max: item.charges.max })}` : ''}</span>
+                : !s.freeUses && <span className="muted"> · {t('spell.atWill')}</span>}
+          </span>
+          {item.active && cost > 0 && item.charges && (
+            <button className="small" disabled={left < cost} onClick={castFromItem}>{t('spell.castFromItem', { count: cost })}</button>
+          )}
+        </span>
+      )}
+      {uses && s.freeUses && (!item || item.active) && (
         <span className="free-uses" title={t('spell.freeUsesHint', { left: Math.max(0, uses.max - uses.used), max: uses.max, recharge: t(`recharge.${s.freeUses.recharge}`) })}>
           <span className="free-uses-label">
             {t('spell.free')}{s.freeUses.from ? ` · ${s.freeUses.from}` : ''}
