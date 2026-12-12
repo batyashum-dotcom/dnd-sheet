@@ -21,12 +21,14 @@ export interface Settings {
   backupSnoozeUntil?: string;
   /** Выбранный режим листа; нет — по устройству (телефон — «Игра»). */
   sheetMode?: SheetMode;
+  /** Дополнительные открытые источники (OGL): подклассы Tome of Heroes и Open5e Originals. */
+  extraSources: boolean;
 }
 
 const KEY = 'sheet.settings';
 
 export function defaultSettings(navLang = typeof navigator !== 'undefined' ? navigator.language : 'ru', now = new Date()): Settings {
-  return { lang: navLang.toLowerCase().startsWith('ru') ? 'ru' : 'en', theme: 'system', progression: 'xp', firstSeenAt: now.toISOString() };
+  return { lang: navLang.toLowerCase().startsWith('ru') ? 'ru' : 'en', theme: 'system', progression: 'xp', extraSources: true, firstSeenAt: now.toISOString() };
 }
 
 /** Прочитать сохранённые настройки; мусор и старые версии не роняют приложение. */
@@ -38,6 +40,7 @@ export function parseSettings(raw: string | null, fallback: Settings): Settings 
       lang: v.lang === 'en' || v.lang === 'ru' ? v.lang : fallback.lang,
       theme: v.theme === 'light' || v.theme === 'dark' || v.theme === 'system' ? v.theme : fallback.theme,
       progression: v.progression === 'milestone' ? 'milestone' : 'xp',
+      extraSources: v.extraSources !== false,
       firstSeenAt: typeof v.firstSeenAt === 'string' ? v.firstSeenAt : fallback.firstSeenAt,
       ...(typeof v.lastExportAt === 'string' ? { lastExportAt: v.lastExportAt } : {}),
       ...(typeof v.backupSnoozeUntil === 'string' ? { backupSnoozeUntil: v.backupSnoozeUntil } : {}),

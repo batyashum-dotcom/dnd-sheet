@@ -20,7 +20,7 @@ describe('настройки', () => {
 });
 
 describe('напоминание о резервной копии', () => {
-  const s: Settings = { lang: 'ru', theme: 'system', progression: 'xp', firstSeenAt: day(0) };
+  const s: Settings = { lang: 'ru', theme: 'system', progression: 'xp', extraSources: true, firstSeenAt: day(0) };
   const at = (n: number) => new Date(day(n));
   it('не в первую неделю', () => expect(shouldRemindBackup(s, day(1), at(3))).toBe(false));
   it('через неделю без экспорта — да', () => expect(shouldRemindBackup(s, day(1), at(8))).toBe(true));
@@ -61,9 +61,9 @@ describe('сохранение настроек', () => {
     vi.resetModules();
     const { useSettings } = await import('./settings');
     expect(useSettings.getState()).toMatchObject(saved);
-    expect(JSON.parse(store.get('sheet.settings')!)).toEqual(saved);
+    expect(JSON.parse(store.get('sheet.settings')!)).toEqual({ ...saved, extraSources: true });
     useSettings.getState().set({ theme: 'light' });
-    expect(JSON.parse(store.get('sheet.settings')!)).toEqual({ ...saved, theme: 'light' });
+    expect(JSON.parse(store.get('sheet.settings')!)).toEqual({ ...saved, extraSources: true, theme: 'light' });
     vi.unstubAllGlobals();
   });
 });
@@ -74,5 +74,14 @@ describe('режим листа', () => {
     expect(parseSettings(JSON.stringify({ sheetMode: 'play' }), fb).sheetMode).toBe('play');
     expect(parseSettings(JSON.stringify({ sheetMode: 'edit' }), fb).sheetMode).toBe('edit');
     expect(parseSettings(JSON.stringify({ sheetMode: 'view' }), fb).sheetMode).toBeUndefined();
+  });
+});
+
+describe('дополнительные источники', () => {
+  const fb = defaultSettings('ru', new Date('2026-01-01'));
+  it('включены по умолчанию, выключаются явно', () => {
+    expect(fb.extraSources).toBe(true);
+    expect(parseSettings('{}', fb).extraSources).toBe(true);
+    expect(parseSettings(JSON.stringify({ extraSources: false }), fb).extraSources).toBe(false);
   });
 });

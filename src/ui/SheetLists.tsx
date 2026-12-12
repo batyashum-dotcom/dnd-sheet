@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EXTRA_SOURCES, extraSourceOf } from '../content/srd';
 import { usePlayMode } from './settings';
 import { useTranslation } from 'react-i18next';
 import type { Character, Feature, Localized, SpellEntry } from '../model/schema';
@@ -72,7 +73,8 @@ export function SheetLists({ c, s: sheet, onEdit }: { c: Character; s: DerivedSh
             <ul className="list entries">
               {g.items.map((f) => (
                 <FeatureRow key={f.id} f={f} label={loc(f.entry.name)}
-                  sub={g.key === 'feat' ? (f.level ? t('sheet.atLevel', { level: f.level }) : '') : g.key === 'class' ? className(f.classId) : ''} />
+                  sub={[g.key === 'feat' ? (f.level ? t('sheet.atLevel', { level: f.level }) : '') : g.key === 'class' ? className(f.classId) : '',
+                    EXTRA_SOURCES[extraSourceOf(f.entry.ref?.id)!]?.name].filter(Boolean).join(' · ')} />
               ))}
               {g.key === 'feat' && legacyAsi.map((a) => (
                 <li key={a.label}><span>{a.label}: {a.text}</span></li>

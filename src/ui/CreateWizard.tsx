@@ -13,6 +13,7 @@ import { sheetHref } from './router';
 import { ClassChoicesFields } from './ClassChoicesFields';
 import { SpellPickGroup } from './SpellPickGroup';
 import { SrdText } from './SrdText';
+import { SubclassSelect } from './SubclassSelect';
 import { useSheet } from './store';
 import { useSrd } from './useSrd';
 
@@ -196,7 +197,6 @@ function ClassStep({ d, patch, srd, def, loc }: {
   const { t } = useTranslation();
   const custom = d.cls?.kind === 'custom' ? d.cls : undefined;
   const pickClass = (key: ClassKey) => patch({ cls: { kind: 'catalog', key }, subclassId: undefined, skipFeatures: [], classSkills: [] });
-  const subs = srd && def ? srd.subclasses.filter((s) => s.cls === def.key) : [];
   const subDue = def ? d.level >= def.subclassLevel : false;
   const features: SrdFeature[] = [];
   if (srd && def) for (let l = 1; l <= d.level; l++) features.push(...classFeaturesAt(srd, def.key, l, subDue ? d.subclassId : undefined));
@@ -248,10 +248,8 @@ function ClassStep({ d, patch, srd, def, loc }: {
           {subDue && (
             <label className="field">
               <span>{t('edit.subclass')} ({t('create.fromLevel', { level: def.subclassLevel })})</span>
-              <select value={d.subclassId ?? ''} onChange={(e) => patch({ subclassId: e.target.value || undefined })}>
-                <option value="">{t('create.subclassLater')}</option>
-                {subs.map((s) => <option key={s.id} value={s.id}>{loc(s.name)}</option>)}
-              </select>
+              <SubclassSelect srd={srd} cls={def.key} value={d.subclassId ?? ''} label={t('edit.subclass')}
+                onChange={(id) => patch({ subclassId: id || undefined })} empty={{ text: t('create.subclassLater') }} />
             </label>
           )}
 

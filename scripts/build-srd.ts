@@ -300,6 +300,50 @@ function origins(ed: Ed, spellIds: Set<string>) {
   return { species, subspecies, traits, backgrounds, feats, languages, classSkills, profNames };
 }
 
+// ——— Дополнительные открытые источники (OGL 1.0a, только 2014) ———
+
+const EXTRA_RAW = join(ROOT, 'data/open5e-raw');
+/** Документы Open5e, которые берём: каталог и пометка источника. */
+const EXTRA_DOCS = [
+  { dir: 'kobold-press/toh', src: 'toh' },
+  { dir: 'open5e/open5e', src: 'open5e' },
+] as const;
+/** Уровень выбора подкласса (2014) — туда же умения без уровня (списки заклинаний, догматы клятв). */
+const SUBCLASS_LEVEL_2014: Record<string, number> = {
+  barbarian: 3, bard: 3, cleric: 1, druid: 2, fighter: 3, monk: 3, paladin: 3, ranger: 3, rogue: 3, sorcerer: 1, warlock: 1, wizard: 2,
+};
+
+/** Подклассы и их умения из Open5e. Нет скачанных данных — пусто (сборка SRD работает и без них). */
+function extraSubclasses(): { subclasses: Json[]; features: Json[] } {
+  const subclasses: Json[] = [];
+  const feats: Json[] = [];
+  const readExtra = (dir: string, name: string): Json[] => {
+    const p = join(EXTRA_RAW, dir, `${name}.json`);
+    return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : [];
+  };
+  // Разметка Open5e: ***Название.*** → **Название.** (как в текстах SRD).
+  const md = (v: unknown) => text(v).replace(/\*\*\*(.+?)\*\*\*/g, '**$1**');
+  for (const { dir, src } of EXTRA_DOCS) {
+    const levels = new Map<string, number>(readExtra(dir, 'ClassFeatureItem').map((i) => [i.fields.parent, i.fields.level]));
+    const owner = new Map<string, string>();
+    for (const c of readExtra(dir, 'CharacterClass')) {
+      const cls = String(c.fields.subclass_of ?? '').replace(/^srd_/, '');
+      if (!CLASS_KEYS.has(cls)) continue;
+      subclasses.push({ id: c.pk, name: c.fields.name, cls, src, text: md(c.fields.desc) });
+      owner.set(c.pk, cls);
+    }
+    for (const f of readExtra(dir, 'ClassFeature')) {
+      const cls = owner.get(f.fields.parent);
+      if (!cls) continue;
+      const level = levels.get(f.pk) ?? SUBCLASS_LEVEL_2014[cls]!;
+      feats.push({ id: f.pk, name: f.fields.name, cls, sub: f.fields.parent, level, text: md(f.fields.desc), src });
+    }
+  }
+  // Порядок: по уровню, внутри уровня — как в книге.
+  feats.sort((a, b) => a.sub.localeCompare(b.sub) || a.level - b.level);
+  return { subclasses, features: feats };
+}
+
 // ——— Стартовое снаряжение ———
 
 /**
@@ -467,7 +511,8 @@ mkdirSync(OUT, { recursive: true });
 const source = readFileSync(join(RAW, 'SOURCE'), 'utf8').trim();
 for (const ed of ['2014', '2024'] as const) {
   const sp = spells(ed);
-  const core = { subclasses: subclasses(ed), features: features(ed), spells: sp, items: items(ed), origins: origins(ed, new Set(sp.map((s) => s.id))) };
+  const extra = ed === '2014' ? extraSubclasses() : { subclasses: [], features: [] };
+  const core = { subclasses: [...subclasses(ed), ...extra.subclasses], features: [...features(ed), ...extra.features], spells: sp, items: items(ed), origins: origins(ed, new Set(sp.map((s) => s.id))) };
   const conditions = Object.fromEntries(read(ed, 'en', 'Conditions').map((x) => [x.index, { name: x.name, text: text(x.desc ?? x.description) }]));
   const startEquip = startEquipment(ed, new Set(core.items.map((i: Json) => i.id)));
   const data = { edition: ed, source, ...core, startEquip, conditions, damageTypes: Object.fromEntries(read(ed, 'en', 'Damage-Types').map((d) => [d.index, d.name.toLowerCase()])), schools: Object.fromEntries(read(ed, 'en', 'Magic-Schools').map((d) => [d.index, d.name])), mastery: Object.fromEntries(read(ed, 'en', 'Weapon-Mastery-Properties').map((d) => [d.index, d.name])) };

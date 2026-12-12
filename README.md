@@ -44,8 +44,10 @@ npm run build      # продакшен-сборка + PWA
 
 ```bash
 npm run srd:fetch   # сырые JSON 5e-bits (коммит зафиксирован) → data/srd-raw/ (не в git)
+npm run open5e:fetch  # подклассы Tome of Heroes и Open5e Originals (OGL) → data/open5e-raw/ (не в git)
 npm run srd:build   # → src/content/srd/data/{2014,2024}.json и .ru.json
 ```
 
 Наш перевод вносится в `src/content/srd/ru-manual.json` (поверх черновых названий из 5e-bits), затем `npm run srd:build`.
 Тексты SRD 5.1 / 5.2 — © Wizards of the Coast, CC-BY-4.0; данные 5e-bits — MIT.
+Подклассы Tome of Heroes (© 2022 Open Design LLC, Kobold Press) и Open5e Originals — Open Game Content по OGL 1.0a, см. [LICENSE-OGL.md](LICENSE-OGL.md); данные — Open5e.

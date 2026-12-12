@@ -8,6 +8,7 @@ coverage
 # Локальные настройки Claude Code (пути этой машины)
 .claude/
 data/srd-raw/
+data/open5e-raw/
 
 # Playwright
 test-results/

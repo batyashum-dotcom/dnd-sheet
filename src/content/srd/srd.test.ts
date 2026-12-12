@@ -18,7 +18,7 @@ const names = (fs: { name: { en?: string } }[]) => fs.map((f) => f.name.en);
 describe.each([['2014', srd14], ['2024', srd24]] as const)('справочник %s', (ed, srd) => {
   it('объём данных', () => {
     expect(srd.spells.length).toBeGreaterThan(300);
-    expect(srd.subclasses).toHaveLength(12);
+    expect(srd.subclasses.filter((x) => !x.src)).toHaveLength(12);
     expect(srd.features.length).toBeGreaterThan(200);
     expect(srd.items.length).toBeGreaterThan(400);
   });

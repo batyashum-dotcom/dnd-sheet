@@ -13,7 +13,8 @@
     "srd:fetch": "bash scripts/fetch-srd.sh",
     "srd:build": "node scripts/build-srd.ts",
     "icons": "node scripts/make-icons.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "open5e:fetch": "bash scripts/fetch-open5e.sh"
   },
   "dependencies": {
     "dexie": "^4.4.7",

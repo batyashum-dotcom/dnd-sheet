@@ -34,6 +34,18 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         {group<Progression>('s-prog', st.progression, ['xp', 'milestone'], (v) => t(`settings.prog.${v}`), (progression) => st.set({ progression }))}
         <p className="muted small">{t('settings.progressionHint')}</p>
       </fieldset>
+      <fieldset>
+        <legend>{t('settings.extra')}</legend>
+        <label className="radio-line">
+          <input type="checkbox" checked={st.extraSources} onChange={(e) => st.set({ extraSources: e.target.checked })} /> {t('settings.extraOn')}
+        </label>
+        <p className="muted small">{t('settings.extraHint')}</p>
+        <details className="small">
+          <summary>{t('settings.licenses')}</summary>
+          <p className="muted small">{t('srd.license')}</p>
+          <p className="muted small">{t('settings.oglNotice')}</p>
+        </details>
+      </fieldset>
       <p className="muted small">{t('settings.units')}</p>
       <div className="row"><button className="primary" onClick={onClose}>{t('settings.done')}</button></div>
     </section>

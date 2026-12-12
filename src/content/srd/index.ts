@@ -10,7 +10,9 @@ import type { ClassKey } from '../classes';
 
 // ——— Формат файлов ./data (см. build-srd.ts) ———
 
-interface RawFeature { id: string; name: string; cls: ClassKey; sub?: string; level: number; text: string }
+/** Дополнительный открытый источник (OGL 1.0a): Tome of Heroes, Open5e Originals. Нет — SRD. */
+export type ExtraSource = 'toh' | 'open5e';
+interface RawFeature { id: string; name: string; cls: ClassKey; sub?: string; level: number; text: string; src?: ExtraSource }
 interface RawSpell {
   id: string; name: string; level: number; school: string; classes: ClassKey[];
   time: string; range: string; components: string; material?: string; duration: string;
@@ -58,7 +60,7 @@ export interface StartEquip { classes: Record<string, StartGroup[]>; backgrounds
 export interface RawSrd {
   edition: Edition; source: string; origins: RawOrigins;
   startEquip?: StartEquip;
-  subclasses: { id: string; name: string; cls: ClassKey }[];
+  subclasses: { id: string; name: string; cls: ClassKey; src?: ExtraSource; text?: string }[];
   features: RawFeature[]; spells: RawSpell[]; items: RawItem[];
   damageTypes: Record<string, string>; schools: Record<string, string>; mastery: Record<string, string>;
   conditions: Record<string, { name: string; text: string }>;
@@ -76,6 +78,7 @@ export interface RawSrdRu {
 
 const L = (en: string, ru?: string): Localized => (ru ? { en, ru } : { en });
 
+export interface SrdSubclass { id: string; name: Localized; cls: ClassKey; src?: ExtraSource; text?: Localized }
 export interface SrdFeature extends Omit<RawFeature, 'name' | 'text'> { name: Localized; text: Localized }
 export interface SrdSpell extends Omit<RawSpell, 'name' | 'text' | 'time' | 'range' | 'duration' | 'higher'> {
   name: Localized; text: Localized; time: Localized; range: Localized; duration: Localized; higher?: Localized;
@@ -96,7 +99,7 @@ export const originRef = { trait: (id: string) => `trait:${id}`, feat: (id: stri
 export interface Srd {
   edition: Edition;
   source: 'srd51' | 'srd52';
-  subclasses: { id: string; name: Localized; cls: ClassKey }[];
+  subclasses: SrdSubclass[];
   features: SrdFeature[];
   spells: SrdSpell[];
   items: SrdItem[];
@@ -158,7 +161,7 @@ export function buildSrd(raw: RawSrd, ru: RawSrdRu): Srd {
     source: raw.edition === '2014' ? 'srd51' : 'srd52',
     origins,
     startEquip: raw.startEquip ?? { classes: {}, backgrounds: {} },
-    subclasses: raw.subclasses.map((s) => ({ ...s, name: L(s.name, ru.subclasses[s.id]?.name) })),
+    subclasses: raw.subclasses.map(({ text, ...s }) => ({ ...s, name: L(s.name, ru.subclasses[s.id]?.name), ...(text ? { text: L(text) } : {}) })),
     features, spells, items,
     damageTypes: dict(raw.damageTypes, ru.damageTypes),
     schools: dict(raw.schools, ru.schools),
@@ -206,6 +209,21 @@ export const srdEditionOf = (source: string | undefined): Edition | undefined =>
 // ——— Выборки ———
 
 /** Умения класса (и подкласса, если задан) ровно на этом уровне. */
+/** Названия дополнительных источников (пометка в списках и на листе). */
+export const EXTRA_SOURCES: Record<ExtraSource, { name: string; publisher: string }> = {
+  toh: { name: 'Tome of Heroes', publisher: 'Kobold Press' },
+  open5e: { name: 'Open5e Originals', publisher: 'Open5e' },
+};
+/** Источник записи по id: 'toh_…' → Tome of Heroes. */
+export function extraSourceOf(id: string | undefined): ExtraSource | undefined {
+  return id?.startsWith('toh_') ? 'toh' : id?.startsWith('open5e_') ? 'open5e' : undefined;
+}
+
+/** Подклассы класса: SRD, затем дополнительные источники (если включены). */
+export function subclassesOf(srd: Srd | undefined, cls: string, extra: boolean): SrdSubclass[] {
+  return (srd?.subclasses ?? []).filter((s) => s.cls === cls && (extra || !s.src));
+}
+
 export function classFeaturesAt(srd: Srd, cls: string, level: number, subclassId?: string): SrdFeature[] {
   return srd.features.filter((f) => f.cls === cls && f.level === level && (!f.sub || f.sub === subclassId));
 }

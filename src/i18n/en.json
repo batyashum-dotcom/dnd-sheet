@@ -659,7 +659,12 @@
     "progressionHint": "XP shows an experience counter and a hint when you can level up. Milestones hide XP: the DM decides when you level.",
     "units": "Distances and speed are always in feet, as in the books.",
     "done": "Done",
-    "switchLang": "Interface language: English. Click to switch to Russian"
+    "switchLang": "Interface language: English. Click to switch to Russian",
+    "extra": "Extra sources",
+    "extraOn": "Tome of Heroes and Open5e Originals subclasses",
+    "extraHint": "Open content (OGL 1.0a) for the 2014 rules: 92 more subclasses in the creation and level-up wizards, marked with their book. Already chosen subclasses stay on the sheet when this is off.",
+    "licenses": "Sources and licenses",
+    "oglNotice": "Tome of Heroes © 2022 Open Design LLC; authors Kelly Pawlik, Ben McFarland, Briand Suskind (Kobold Press). Open5e Originals © Open5e. Open Game Content under the Open Game License 1.0a; full license text in LICENSE-OGL.md in the repository. Data: Open5e."
   },
   "xp": {
     "label": "XP",

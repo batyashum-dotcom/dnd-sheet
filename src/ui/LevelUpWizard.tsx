@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { subclassesOf } from '../content/srd';
+import { useSettings } from './settings';
+import { SubclassSelect } from './SubclassSelect';
 import { useTranslation } from 'react-i18next';
 import { CLASS_CATALOG, type ClassKey } from '../content/classes';
 import { ABILITIES, EDITIONS, type Ability, type Character, type CharacterClass, type Edition, type Localized } from '../model/schema';
@@ -60,7 +63,8 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
   const classKey = mode.kind === 'existing'
     ? c.classes.find((x) => x.id === mode.classId)?.entry.ref?.id
     : key;
-  const srdSubs = srd && srd.edition === classEdition ? srd.subclasses.filter((s) => s.cls === classKey) : [];
+  const extraSources = useSettings((x) => x.extraSources);
+  const srdSubs = srd && srd.edition === classEdition && classKey ? subclassesOf(srd, classKey, extraSources) : [];
   const subclassId = subPick ?? srdSubs[0]?.id ?? '';
 
   const target: LevelUpTarget = mode.kind === 'existing'
@@ -284,13 +288,9 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
       {p.subclassDue && (
         <fieldset>
           <legend>✦ {t(p.newClassLevel === p.def?.subclassLevel ? 'levelUp.subclass' : 'levelUp.subclassLate')}</legend>
-          {srdSubs.length > 0 && (
-            <select value={subclassId} onChange={(e) => setSubclassId(e.target.value)} aria-label={t('edit.subclass')}>
-              {srdSubs.map((s) => (
-                <option key={s.id} value={s.id}>{loc(s.name)} (SRD)</option>
-              ))}
-              <option value="">{t('levelUp.subclassOther')}</option>
-            </select>
+          {srdSubs.length > 0 && classKey && (
+            <SubclassSelect srd={srd} cls={classKey} value={subclassId} onChange={setSubclassId} label={t('edit.subclass')}
+              empty={{ text: t('levelUp.subclassOther'), last: true }} />
           )}
           {!subclassId && (
             <input value={subclass} onChange={(e) => setSubclass(e.target.value)} placeholder={t('levelUp.subclassPh')} aria-label={t('edit.subclass')} />
