@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Character, Localized } from '../model/schema';
 import { deriveSheet, hitDice, longRestFull, parseRolls, restSummary, ruleEdition, shortRestWithRolls } from '../rules';
+import { itemRegain } from '../content/srd/itemSpells';
 import { useSheet } from './store';
+import { useSrd } from './useSrd';
 
 /**
  * Мастер отдыха (§4.5): что восстановится, траты Костей хитов на коротком отдыхе.
@@ -14,6 +16,20 @@ export function RestWizard({ kind, character: c, onClose }: { kind: 'short' | 'l
   const loc = (l?: Localized) => l?.[lang] ?? l?.en ?? l?.ru ?? '';
   const { shortRest, longRest } = useSheet();
   const [text, setText] = useState<Record<number, string>>({});
+  // Заряды предметов: сколько вернуть (число с кубика или «все»). Предметы с «all» — сразу «все».
+  const srd = useSrd(c.baseEdition);
+  const charged = kind === 'long' ? c.inventory.filter((i) => i.charges && i.charges.used > 0) : [];
+  const regainOf = (i: Character['inventory'][number]) => i.charges?.regain
+    ?? (srd && i.entry.ref?.source === srd.source ? itemRegain(srd.byId.items.get(i.entry.ref.id)?.text?.en) : undefined);
+  const [regainText, setRegainText] = useState<Record<string, string>>(
+    () => Object.fromEntries(charged.filter((i) => i.charges?.regain === 'all').map((i) => [i.id, 'all'])),
+  );
+  const regain: Record<string, number | 'all'> = {};
+  for (const [id, v] of Object.entries(regainText)) {
+    if (v === 'all') regain[id] = 'all';
+    else if (/^\d+$/.test(v.trim())) regain[id] = Number(v.trim());
+  }
+  const regainInvalid = Object.values(regainText).some((v) => v.trim() !== '' && v !== 'all' && !/^\d+$/.test(v.trim()));
 
   const s = useMemo(() => deriveSheet(c), [c]);
   const dice = hitDice(c);
@@ -25,13 +41,14 @@ export function RestWizard({ kind, character: c, onClose }: { kind: 'short' | 'l
   const rolls = Object.fromEntries(dice.map(({ die }) => [die, parsed[die]!.error ? [] : parsed[die]!.rolls]));
 
   const after = useMemo(
-    () => (kind === 'short' ? shortRestWithRolls(c, rolls) : longRestFull(c)),
-    [c, kind, JSON.stringify(rolls)], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (kind === 'short' ? shortRestWithRolls(c, rolls) : longRestFull(c, regain)),
+    [c, kind, JSON.stringify(rolls), JSON.stringify(regain)], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const sum = restSummary(c, after);
   const maxAfter = kind === 'long' ? deriveSheet(after).hp.max.value : s.hp.max.value;
   const nothing = sum.hp[0] === sum.hp[1] && !sum.tempLost && sum.hitDice.every((h) => h.before === h.after)
-    && !sum.slotsRestored && !sum.pactRestored && !sum.resources.length && sum.exhaustion[0] === sum.exhaustion[1] && !sum.deathSavesReset;
+    && !sum.slotsRestored && !sum.pactRestored && !sum.resources.length && sum.exhaustion[0] === sum.exhaustion[1] && !sum.deathSavesReset
+    && !sum.charges.length;
   const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
   return (
@@ -64,6 +81,30 @@ export function RestWizard({ kind, character: c, onClose }: { kind: 'short' | 'l
         </fieldset>
       )}
 
+      {charged.length > 0 && (
+        <fieldset>
+          <legend>{t('rest.charges')}</legend>
+          {charged.map((i) => {
+            const ch = i.charges!;
+            const hint = regainOf(i);
+            const v = regainText[i.id] ?? '';
+            const bad = v.trim() !== '' && v !== 'all' && !/^\d+$/.test(v.trim());
+            return (
+              <div key={i.id} className="row wrap hd-row">
+                <span className="hd">{loc(i.entry.name)} <span className="muted small">{ch.max - ch.used}/{ch.max}
+                  {hint ? ` · ${hint === 'all' ? t('rest.regainAll') : t('rest.regainDice', { dice: hint })}` : ''}</span></span>
+                <input className="short" inputMode="numeric" value={v === 'all' ? '' : v} placeholder={v === 'all' ? t('rest.allShort') : hint && hint !== 'all' ? hint : '0'}
+                  onChange={(e) => setRegainText((x) => ({ ...x, [i.id]: e.target.value }))}
+                  aria-label={t('rest.regainFor', { name: loc(i.entry.name) })} aria-invalid={bad} />
+                <button type="button" className="small" aria-pressed={v === 'all'}
+                  onClick={() => setRegainText((x) => ({ ...x, [i.id]: v === 'all' ? '' : 'all' }))}>{t('rest.allShort')}</button>
+              </div>
+            );
+          })}
+          <p className="muted small">{t('rest.chargesHint')}</p>
+        </fieldset>
+      )}
+
       <div className="summary">
         <h3>{t('levelUp.changes')}</h3>
         {nothing ? <p className="muted">{t('rest.nothing')}</p> : (
@@ -78,6 +119,9 @@ export function RestWizard({ kind, character: c, onClose }: { kind: 'short' | 'l
             {sum.resources.length > 0 && <li>{t('sheet.resources')} <span className="stat">{sum.resources.map(loc).join(', ')}</span></li>}
             {sum.exhaustion[0] !== sum.exhaustion[1] && <li>{t('sheet.exhaustion')} <span className="stat">{sum.exhaustion[0]} → {sum.exhaustion[1]}</span></li>}
             {sum.deathSavesReset && <li>{t('rest.deathSaves')}</li>}
+            {sum.charges.map((x, n) => (
+              <li key={n}>{loc(x.name)} <span className="stat">{x.before} → {x.after} / {x.max}</span></li>
+            ))}
           </ul>
         )}
         {kind === 'long' && (
@@ -86,9 +130,9 @@ export function RestWizard({ kind, character: c, onClose }: { kind: 'short' | 'l
       </div>
 
       <div className="row">
-        <button className="primary" disabled={invalid} onClick={() => {
+        <button className="primary" disabled={invalid || regainInvalid} onClick={() => {
           if (kind === 'short') shortRest(rolls);
-          else longRest();
+          else longRest(regain);
           onClose();
         }}>{t('rest.apply')}</button>
         <button onClick={onClose}>{t('list.cancel')}</button>

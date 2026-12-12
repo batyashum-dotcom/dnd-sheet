@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Character, Feature, Localized, SpellEntry } from '../model/schema';
 import { isSourceActive, type DerivedSheet } from '../rules';
@@ -25,8 +26,16 @@ export function SheetLists({ c, s: sheet, onEdit }: { c: Character; s: DerivedSh
       ...(active ? {} : { reason: it.location !== 'equipped' ? 'notEquipped' as const : 'notAttuned' as const }),
     };
   };
+  // Фильтры списка заклинаний (§4.10): круг, подготовленные, концентрация, ритуал. Живут в сессии.
+  const [flt, setFlt] = useState<SpellFilter>(loadFilter);
+  const setFilter = (f: SpellFilter) => { setFlt(f); try { sessionStorage.setItem(FILTER_KEY, JSON.stringify(f)); } catch { /* ничего */ } };
+  const levelsAll = [...new Set(c.spells.map((x) => x.level))].sort((a, b) => a - b);
+  const shown = c.spells.filter((x) => (flt.level === undefined || x.level === flt.level)
+    && (!flt.prepared || x.level === 0 || x.prepared || x.alwaysPrepared)
+    && (!flt.conc || x.concentration) && (!flt.ritual || x.ritual));
+  const filtered = Boolean(flt.level !== undefined || flt.prepared || flt.conc || flt.ritual);
   const byLevel = new Map<number, SpellEntry[]>();
-  for (const s of [...c.spells].sort((a, b) => loc(a.entry.name).localeCompare(loc(b.entry.name)))) {
+  for (const s of [...shown].sort((a, b) => loc(a.entry.name).localeCompare(loc(b.entry.name)))) {
     byLevel.set(s.level, [...(byLevel.get(s.level) ?? []), s]);
   }
   const className = (id?: string) => loc(c.classes.find((x) => x.id === id)?.entry.name);
@@ -73,6 +82,21 @@ export function SheetLists({ c, s: sheet, onEdit }: { c: Character; s: DerivedSh
       </section>
       <section className="frame" id="sec-spells">
         <div className="section-head"><h2>{t('sheet.spells')}</h2><EditBlockButton block="spells" onEdit={onEdit} /></div>
+        {c.spells.length > 4 && (
+          <div className="spell-filters" role="group" aria-label={t('spellFilter.label')}>
+            <select value={flt.level ?? ''} aria-label={t('spellFilter.level')}
+              onChange={(e) => setFilter({ ...flt, level: e.target.value === '' ? undefined : Number(e.target.value) })}>
+              <option value="">{t('spellFilter.allLevels')}</option>
+              {levelsAll.map((l) => <option key={l} value={l}>{l === 0 ? t('sheet.cantrips') : t('sheet.slotLevel', { level: l })}</option>)}
+            </select>
+            {(['prepared', 'conc', 'ritual'] as const).map((k) => (
+              <button key={k} type="button" className={`chip${flt[k] ? ' on' : ''}`} aria-pressed={Boolean(flt[k])}
+                onClick={() => setFilter({ ...flt, [k]: !flt[k] })}>{t(`spellFilter.${k}`)}</button>
+            ))}
+            {filtered && <button type="button" className="link small" onClick={() => setFilter({})}>{t('spellFilter.reset')}</button>}
+          </div>
+        )}
+        {filtered && shown.length === 0 && c.spells.length > 0 && <p className="muted small">{t('spellFilter.nothing')}</p>}
         {c.spells.length === 0 ? <p className="muted">{t('sheet.noSpells')}</p> : (
           [...byLevel.keys()].sort((a, b) => a - b).map((lvl) => (
             <div key={lvl}>
@@ -86,6 +110,12 @@ export function SheetLists({ c, s: sheet, onEdit }: { c: Character; s: DerivedSh
       </section>
     </div>
   );
+}
+
+const FILTER_KEY = 'sheet.spellFilter';
+interface SpellFilter { level?: number; prepared?: boolean; conc?: boolean; ritual?: boolean }
+function loadFilter(): SpellFilter {
+  try { return JSON.parse(sessionStorage.getItem(FILTER_KEY) ?? '{}') as SpellFilter; } catch { return {}; }
 }
 
 function FeatureRow({ f, label: stored, sub }: { f: Feature; label: string; sub: string }) {

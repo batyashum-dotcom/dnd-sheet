@@ -476,3 +476,7 @@ summary .entry-note { margin-left: 1.2em; }
 .levelup-swaps .swap-row .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .levelup-swaps select { width: 100%; }
 @media (max-width: 560px) { .levelup-swaps .swap-row { grid-template-columns: minmax(0, 1fr); } }
+
+.spell-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.spell-filters select { min-height: 32px; }
+.spell-filters .chip { min-height: 32px; padding: 2px 10px; cursor: pointer; }

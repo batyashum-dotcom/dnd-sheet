@@ -621,7 +621,13 @@
     "deathSaves": "Death saves reset",
     "longHint2024": "2024: all Hit Dice are recovered, exhaustion −1.",
     "longHint2014": "2014: half your Hit Dice are recovered (minimum 1), exhaustion −1.",
-    "apply": "Rest"
+    "apply": "Rest",
+    "charges": "Item charges (dawn)",
+    "regainDice": "regains {{dice}}",
+    "regainAll": "regains all",
+    "allShort": "All",
+    "regainFor": "Charges to regain: {{name}}",
+    "chargesHint": "Roll the item's die and enter the result; leave empty to keep charges as they are."
   },
   "portrait": {
     "title": "Portrait",
@@ -914,5 +920,15 @@
       "simple": "Simple weapons",
       "martial": "Martial weapons"
     }
+  },
+  "spellFilter": {
+    "label": "Spell filter",
+    "level": "Level",
+    "allLevels": "All levels",
+    "prepared": "Prepared",
+    "conc": "Concentration",
+    "ritual": "Ritual",
+    "reset": "Reset",
+    "nothing": "Nothing matches the filter."
   }
 }

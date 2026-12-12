@@ -25,7 +25,7 @@ describe('заклинания магических предметов', () => {
 
   it('жезл огненных шаров: заряды 7, Огненный шар за 1 заряд, Сл 15', () => {
     const r = buildMagicItem(srd24, get(srd24, 'wand-of-fireballs'), 'ru');
-    expect(r.item.charges).toEqual({ max: 7, used: 0 });
+    expect(r.item.charges).toEqual({ max: 7, used: 0, regain: '1d6+1' });
     expect(r.spells).toHaveLength(1);
     expect(r.spells[0]).toMatchObject({ entry: { ref: { id: 'fireball' } }, alwaysPrepared: true, item: { id: r.item.id, cost: 1, dc: 15 } });
     expect(r.spells[0]!.freeUses).toBeUndefined();

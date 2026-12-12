@@ -116,8 +116,20 @@ export function itemSpells(srd: Srd, i: SrdItem, item: Item, lang: 'ru' | 'en'):
   });
 }
 
+/**
+ * Сколько зарядов предмет восполняет на рассвете/закате, по тексту SRD:
+ * «regains 1d6 + 1 expended charges daily at dawn» → '1d6+1'; «regains all expended charges» → 'all'.
+ */
+export function itemRegain(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  if (/regains? all (?:of its )?expended charges/i.test(text)) return 'all';
+  const m = /(\d+d\d+(?:\s*\+\s*\d+)?)\s+(?:expended charges|removed stars|charges)/i.exec(text);
+  return m ? m[1]!.replace(/\s+/g, '') : undefined;
+}
+
 /** Заряды предмета по таблице (если в предмете их ещё нет). */
 export function itemCharges(srd: Srd, i: SrdItem): Item['charges'] {
   const n = itemSpellDef(srd, i.id)?.charges;
-  return n ? { max: n, used: 0 } : undefined;
+  const regain = itemRegain(i.text?.en);
+  return n ? { max: n, used: 0, ...(regain ? { regain } : {}) } : undefined;
 }

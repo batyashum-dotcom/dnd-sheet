@@ -141,7 +141,8 @@ export const Item = z.object({
   location: z.enum(['equipped', 'carried', 'pack', 'stored']).default('carried'),
   requiresAttunement: z.boolean().default(false),
   attuned: z.boolean().default(false),
-  charges: z.object({ max: z.number().int(), used: z.number().int() }).optional(),
+  /** Заряды; regain — сколько восполняется на рассвете по описанию («1d6+1», «all»), подсказка в мастере отдыха. */
+  charges: z.object({ max: z.number().int(), used: z.number().int(), regain: z.string().optional() }).optional(),
   /** Комментарий игрока: особенности, свойства от мастера (показывается в атаках и инвентаре). */
   note: z.string().optional(),
   armor: ArmorStats.optional(),

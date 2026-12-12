@@ -79,7 +79,7 @@ interface SheetState {
   setExhaustion: (level: number) => void;
   /** Короткий отдых; rolls — броски Костей хитов по размеру кости. */
   shortRest: (rolls?: Record<number, number[]>) => void;
-  longRest: () => void;
+  longRest: (regain?: Record<string, number | 'all'>) => void;
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -313,7 +313,7 @@ export const useSheet = create<SheetState>((set, get) => {
       const n = Object.values(rolls).flat().length;
       edit((c) => shortRestWithRolls(c, rolls), n ? { key: 'toast.shortRestDice', params: { n } } : { key: 'toast.shortRest' });
     },
-    longRest: () => edit((c) => longRestFull(c), { key: 'toast.longRest' }),
+    longRest: (regain) => edit((c) => longRestFull(c, regain), { key: 'toast.longRest' }),
   };
 });
 

@@ -89,8 +89,25 @@ export function shortRestWithRolls(c: Character, rolls: Record<number, number[]>
 }
 
 /** Длинный отдых: максимум считаем ПОСЛЕ отдыха — снятие истощения 2014 (ур. 4) возвращает половину хитов. */
-export function longRestFull(c: Character): Character {
-  const rested = longRest(c, 0);
+/**
+ * Восполнить заряды предметов (на рассвете — после длинного отдыха): itemId → сколько вернуть
+ * (число с кубика) или 'all'. Кубики физические, поэтому число вводит игрок.
+ */
+export function regainItemCharges(c: Character, regain: Record<string, number | 'all'> = {}): Character {
+  if (!Object.keys(regain).length) return c;
+  return {
+    ...c,
+    inventory: c.inventory.map((i) => {
+      const n = regain[i.id];
+      if (!i.charges || n === undefined) return i;
+      const used = n === 'all' ? 0 : Math.max(0, i.charges.used - Math.max(0, Math.floor(n)));
+      return used === i.charges.used ? i : { ...i, charges: { ...i.charges, used } };
+    }),
+  };
+}
+
+export function longRestFull(c: Character, regain?: Record<string, number | 'all'>): Character {
+  const rested = longRest(regainItemCharges(c, regain), 0);
   return { ...rested, hp: { ...rested.hp, current: deriveSheet(rested).hp.max.value } };
 }
 
@@ -103,6 +120,8 @@ export interface RestSummary {
   resources: Localized[];
   exhaustion: [number, number];
   deathSavesReset: boolean;
+  /** Заряды предметов: было → стало из максимума. */
+  charges: { name: Localized; before: number; after: number; max: number }[];
 }
 
 const withSuffix = (n: Localized): Localized => ({
@@ -130,5 +149,10 @@ export function restSummary(before: Character, after: Character): RestSummary {
         .map((x) => withSuffix(x.entry.name))),
     exhaustion: [exhaustionLevel(before), exhaustionLevel(after)],
     deathSavesReset: (ds.successes > 0 || ds.failures > 0) && after.hp.deathSaves.successes === 0 && after.hp.deathSaves.failures === 0,
+    charges: before.inventory.flatMap((i) => {
+      const a = after.inventory.find((x) => x.id === i.id)?.charges;
+      if (!i.charges || !a || a.used >= i.charges.used) return [];
+      return [{ name: i.entry.name, before: i.charges.max - i.charges.used, after: a.max - a.used, max: a.max }];
+    }),
   };
 }
