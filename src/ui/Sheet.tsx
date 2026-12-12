@@ -1,4 +1,5 @@
 import { HeaderTools } from './SettingsPanel';
+import { useSettings, useSheetMode } from './settings';
 import { XpLine } from './XpLine';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -68,6 +69,14 @@ export function Sheet({ character: c }: { character: Character }) {
   const [hpInput, setHpInput] = useState('');
   // Новый персонаж без классов сразу открывается в редактировании.
   const [editing, setEditing] = useState(() => c.classes.length === 0);
+  // Режим «Игра» (§6.2): за столом только отметки, правка скрыта.
+  const mode = useSheetMode();
+  const setSettings = useSettings((x) => x.set);
+  const play = mode === 'play' && !editing;
+  const toggleMode = () => {
+    if (mode === 'play') setSettings({ sheetMode: 'edit' });
+    else { setSettings({ sheetMode: 'play' }); setEditing(false); setBlock(null); setShowLevelUp(false); }
+  };
 
   const applyHp = (kind: 'damage' | 'heal' | 'temp') => {
     const n = Math.abs(parseInt(hpInput, 10));
@@ -79,16 +88,24 @@ export function Sheet({ character: c }: { character: Character }) {
   };
 
   return (
-    <main className="sheet">
+    <main className={`sheet${play ? ' play' : ''}`}>
       <nav className="topbar">
         <a href="#/" className="back">← {t('list.title')}</a>
         <span className={`save ${saveState}`}>{t(`save.${saveState}`)}</span>
         <button onClick={undo} disabled={history.past.length === 0} aria-label={t('undo.undo')} title={`${t('undo.undo')} (Ctrl/⌘+Z)`}>↶</button>
         <button onClick={redo} disabled={history.future.length === 0} aria-label={t('undo.redo')} title={`${t('undo.redo')} (Ctrl/⌘+Shift+Z)`}>↷</button>
         <button onClick={() => setShowSnapshots(!showSnapshots)} aria-pressed={showSnapshots}>{t('snapshots.title')}</button>
-        <button className={editing ? 'primary' : ''} onClick={() => setEditing(!editing)} aria-pressed={editing}>
-          {editing ? t('edit.done') : t('edit.edit')}
-        </button>
+        {!editing && (
+          <button className={`mode-toggle${play ? ' on' : ''}`} onClick={toggleMode} aria-pressed={play}
+            title={t(play ? 'mode.toEdit' : 'mode.toPlay')}>
+            {play ? `🔓 ${t('mode.edit')}` : `🔒 ${t('mode.play')}`}
+          </button>
+        )}
+        {!play && (
+          <button className={editing ? 'primary' : ''} onClick={() => setEditing(!editing)} aria-pressed={editing}>
+            {editing ? t('edit.done') : t('edit.edit')}
+          </button>
+        )}
         <button onClick={async () => { const f = await exportFile([c.id]); downloadJson(f.name, f.json); }}>
           {t('list.export')}
         </button>
@@ -97,13 +114,14 @@ export function Sheet({ character: c }: { character: Character }) {
       <header className="frame head">
         <div className="head-main">
         <Portrait name={c.info.name} src={c.info.portrait} classKey={c.classes[0]?.entry.ref?.id} size={72}
-          onClick={() => setShowPortrait(true)} label={t('portrait.title')} />
+          onClick={play ? undefined : () => setShowPortrait(true)} label={t('portrait.title')} />
         <div>
           <input
             className="name-input"
             value={c.info.name}
             placeholder={t('list.unnamed')}
             aria-label={t('list.name')}
+            readOnly={play}
             onChange={(e) => { const name = e.target.value; update((x) => ({ ...x, info: { ...x.info, name } })); }}
           />
           <div className="sub">
@@ -117,9 +135,9 @@ export function Sheet({ character: c }: { character: Character }) {
               <Explain display={signed(s.proficiencyBonus)} title={t('sheet.pb')}
                 rows={[{ label: t('part.totalLevel'), value: String(s.totalLevel) }]} total={signed(proficiencyBonus(Math.max(1, s.totalLevel)))}
                 note={t('part.pbRule')} /></span>
-            <button className="levelup-btn" onClick={() => setShowLevelUp(true)} disabled={showLevelUp}>+1 {t('sheet.level').toLowerCase()}</button>
+            {!play && <button className="levelup-btn" onClick={() => setShowLevelUp(true)} disabled={showLevelUp}>+1 {t('sheet.level').toLowerCase()}</button>}
           </div>
-          <XpLine c={c} />
+          <XpLine c={c} play={play} />
         </div>
         </div>
         {!editing && <EditBlockButton block="header" onEdit={setBlock} />}
@@ -300,7 +318,7 @@ export function Sheet({ character: c }: { character: Character }) {
 
           <div className="section-head"><h2>{t('sheet.resources')}</h2><EditBlockButton block="resources" onEdit={setBlock} /></div>
           {s.resources.length === 0 && missingRes === 0 && <p className="muted small">{t('sheet.noResources')}</p>}
-          {missingRes > 0 && (
+          {missingRes > 0 && !play && (
             <p className="small">
               <button onClick={() => mutate((d) => { syncClassResources(d.resources as Resource[], d as Character, newId); }, { key: 'toast.classResources', params: { n: missingRes } })}>
                 + {t('edit.addClassResources', { n: missingRes })}
@@ -326,7 +344,7 @@ export function Sheet({ character: c }: { character: Character }) {
             <button onClick={() => setExhaustion(s.exhaustion.level + 1)} aria-label={`${t('sheet.exhaustion')} +1`}>+</button>
           </div>
 
-          <div className="row">
+          <div className="row rest-row">
             <button onClick={() => setRest('short')}>{t('sheet.shortRest')}…</button>
             <button onClick={() => setRest('long')}>{t('sheet.longRest')}…</button>
           </div>

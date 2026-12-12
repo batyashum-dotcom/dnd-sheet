@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePlayMode } from './settings';
 import { useTranslation } from 'react-i18next';
 import type { Character, Feature, Localized, SpellEntry } from '../model/schema';
 import { isSourceActive, type DerivedSheet } from '../rules';
@@ -138,6 +139,7 @@ function SpellRow({ s, label: stored, uses, item }: { s: SpellEntry; label: stri
   const mutate = useSheet((x) => x.mutate);
   const { record } = useSrdRecord(s.entry, 'spells');
   const togglable = s.level > 0 && !s.alwaysPrepared;
+  const play = usePlayMode();
   const cost = s.item?.cost ?? 0;
   const left = item?.charges ? item.charges.max - item.charges.used : 0;
   const castFromItem = () => mutate((d) => {
@@ -147,7 +149,7 @@ function SpellRow({ s, label: stored, uses, item }: { s: SpellEntry; label: stri
   return (
     <li className={item && !item.active ? 'inactive' : undefined}>
       {s.level > 0 && (
-        <input type="checkbox" className="prep" checked={s.prepared || s.alwaysPrepared} disabled={!togglable}
+        <input type="checkbox" className="prep" checked={s.prepared || s.alwaysPrepared} disabled={!togglable || play}
           aria-label={t('spell.prepared')} title={s.alwaysPrepared ? t('spell.always') : t('spell.prepared')}
           onChange={(e) => mutate((d) => { const x = d.spells.find((y) => y.id === s.id); if (x) x.prepared = e.target.checked; },
             { key: 'toast.prepared', params: { name: label } })} />

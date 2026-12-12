@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePlayMode } from './settings';
 import { useTranslation } from 'react-i18next';
 import { newId } from '../model/factory';
 import type { Character } from '../model/schema';
@@ -17,6 +18,7 @@ export function NotesPanel({ c, onEdit }: { c: Character; onEdit: (b: Block) => 
   const { t } = useTranslation();
   const mutate = useSheet((x) => x.mutate);
   const [editing, setEditing] = useState<string | null>(null);
+  const play = usePlayMode();
   const [draft, setDraft] = useState<{ title: string; text: string }>({ title: '', text: '' });
   const about = ABOUT.filter((k) => c.notes[k]?.trim());
   const looks = c.appearance.free?.trim();
@@ -68,7 +70,7 @@ export function NotesPanel({ c, onEdit }: { c: Character; onEdit: (b: Block) => 
             <button className="small" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('notes.up')}>↑</button>
             <button className="small" disabled={i === c.journal.length - 1} onClick={() => move(i, 1)} aria-label={t('notes.down')}>↓</button>
             <span className="grow" />
-            <button className="small" onClick={() => remove(n)}>{t('edit.remove')}</button>
+            {!play && <button className="small" onClick={() => remove(n)}>{t('edit.remove')}</button>}
           </div>
         </details>
       ))}

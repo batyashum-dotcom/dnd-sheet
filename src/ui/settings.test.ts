@@ -67,3 +67,12 @@ describe('сохранение настроек', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('режим листа', () => {
+  const fb = defaultSettings('ru', new Date('2026-01-01'));
+  it('сохраняется только «play» или «edit»', () => {
+    expect(parseSettings(JSON.stringify({ sheetMode: 'play' }), fb).sheetMode).toBe('play');
+    expect(parseSettings(JSON.stringify({ sheetMode: 'edit' }), fb).sheetMode).toBe('edit');
+    expect(parseSettings(JSON.stringify({ sheetMode: 'view' }), fb).sheetMode).toBeUndefined();
+  });
+});

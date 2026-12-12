@@ -8,6 +8,8 @@ import i18n from '../i18n';
 export type Lang = 'ru' | 'en';
 export type Theme = 'system' | 'light' | 'dark';
 export type Progression = 'xp' | 'milestone';
+/** Режим листа (§6.2): «Игра» — только отметки за столом, «Правка» — всё редактируется. */
+export type SheetMode = 'play' | 'edit';
 
 export interface Settings {
   lang: Lang;
@@ -17,6 +19,8 @@ export interface Settings {
   firstSeenAt: string;
   lastExportAt?: string;
   backupSnoozeUntil?: string;
+  /** Выбранный режим листа; нет — по устройству (телефон — «Игра»). */
+  sheetMode?: SheetMode;
 }
 
 const KEY = 'sheet.settings';
@@ -37,6 +41,7 @@ export function parseSettings(raw: string | null, fallback: Settings): Settings 
       firstSeenAt: typeof v.firstSeenAt === 'string' ? v.firstSeenAt : fallback.firstSeenAt,
       ...(typeof v.lastExportAt === 'string' ? { lastExportAt: v.lastExportAt } : {}),
       ...(typeof v.backupSnoozeUntil === 'string' ? { backupSnoozeUntil: v.backupSnoozeUntil } : {}),
+      ...(v.sheetMode === 'play' || v.sheetMode === 'edit' ? { sheetMode: v.sheetMode } : {}),
     };
   } catch {
     return fallback;
@@ -103,3 +108,18 @@ export const useSettings = create<SettingsState>((setState, get) => {
     snoozeBackup: () => save({ backupSnoozeUntil: new Date(Date.now() + 3 * DAY).toISOString() }),
   };
 });
+
+/** Режим по устройству: телефон (узкий экран или палец вместо мыши) — «Игра», компьютер — «Правка». */
+export function autoSheetMode(): SheetMode {
+  if (typeof window === 'undefined' || !window.matchMedia) return 'edit';
+  return window.matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 'play' : 'edit';
+}
+
+/** Текущий режим листа: выбранный или по устройству. */
+export function useSheetMode(): SheetMode {
+  const chosen = useSettings((s) => s.sheetMode);
+  return chosen ?? autoSheetMode();
+}
+
+/** true — режим «Игра»: правка листа скрыта. */
+export const usePlayMode = () => useSheetMode() === 'play';

@@ -930,5 +930,11 @@
     "ritual": "Ritual",
     "reset": "Reset",
     "nothing": "Nothing matches the filter."
+  },
+  "mode": {
+    "play": "Play",
+    "edit": "Edit",
+    "toEdit": "Play mode is on: tracking only. Tap to edit the sheet again",
+    "toPlay": "Switch to Play mode: table tracking only, editing hidden"
   }
 }

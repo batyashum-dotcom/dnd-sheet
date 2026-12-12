@@ -1,5 +1,6 @@
 import { useEffect, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
+import { usePlayMode } from '../settings';
 import { AbilitiesEditor } from './AbilitiesEditor';
 import { BasicsEditor } from './BasicsEditor';
 import { ClassesEditor } from './ClassesEditor';
@@ -55,6 +56,8 @@ export function BlockEditor({ block, onClose }: { block: Block; onClose: () => v
 /** Кнопка «править блок» в заголовке блока листа. */
 export function EditBlockButton({ block, onEdit }: { block: Block; onEdit: (b: Block) => void }) {
   const { t } = useTranslation();
+  // В режиме «Игра» правка блоков скрыта.
+  if (usePlayMode()) return null;
   return (
     <button className="block-edit" onClick={() => onEdit(block)} aria-label={`${t('edit.edit')}: ${t(`block.${block}`)}`} title={`${t('edit.edit')}: ${t(`block.${block}`)}`}>
       ✎

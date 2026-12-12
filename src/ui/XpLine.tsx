@@ -6,7 +6,7 @@ import { useSettings } from './settings';
 import { useSheet } from './store';
 
 /** Опыт в шапке (если в настройках «по опыту»): сколько есть, сколько до уровня, быстрое добавление. */
-export function XpLine({ c }: { c: Character }) {
+export function XpLine({ c, play = false }: { c: Character; play?: boolean }) {
   const { t, i18n } = useTranslation();
   const progression = useSettings((s) => s.progression);
   const mutate = useSheet((s) => s.mutate);
@@ -29,8 +29,10 @@ export function XpLine({ c }: { c: Character }) {
       {byXp > level && c.classes.length > 0
         ? <span className="hl">✦ {t('xp.ready', { level: byXp })}</span>
         : <span className="muted small">{next !== undefined ? t('xp.next', { level: level + 1, xp: fmt(next) }) : t('xp.max')}</span>}
+      {!play && <>
       <input inputMode="numeric" value={add} onChange={(e) => setAdd(e.target.value)} placeholder={t('xp.addPh')} aria-label={t('xp.add')} />
       <button type="submit" disabled={!Number.isFinite(n) || n === 0}>{t('xp.add')}</button>
+      </>}
     </form>
   );
 }
