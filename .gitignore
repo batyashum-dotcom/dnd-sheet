@@ -8,3 +8,7 @@ coverage
 # Локальные настройки Claude Code (пути этой машины)
 .claude/
 data/srd-raw/
+
+# Playwright
+test-results/
+playwright-report/

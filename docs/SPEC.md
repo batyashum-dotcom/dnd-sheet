@@ -232,7 +232,7 @@
 | i18n | i18next (интерфейс), контент через поля `{en, ru}` |
 | PWA | vite-plugin-pwa (офлайн, установка на телефон) |
 | Стили | CSS Modules или vanilla-extract + CSS-переменные тем |
-| Тесты | Vitest (движок правил: обязательно), Playwright (ключевые сценарии) |
+| Тесты | Vitest (движок правил: обязательно; `npm test`), Playwright (ключевые сценарии в `e2e/`: создание с набором снаряжения, повышение уровня, урон и длинный отдых, режим «Игра»; на экране компьютера и телефона; `npm run e2e` сам собирает и поднимает `vite preview`) |
 | Хостинг MVP | Статика: Cloudflare Pages / Netlify / GitHub Pages |
 | Облако (v2) | Вероятно Supabase (Postgres + Auth + Realtime); выбор на этапе v2 |
 
