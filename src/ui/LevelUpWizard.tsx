@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CLASS_CATALOG, type ClassKey } from '../content/classes';
 import { ABILITIES, EDITIONS, type Ability, type Character, type CharacterClass, type Edition, type Localized } from '../model/schema';
-import { previewLevelUp, type AsiChoice, type LevelUpChoice, type LevelUpTarget } from '../rules';
+import { pickedSpells, previewLevelUp, type AsiChoice, type LevelUpChoice, type LevelUpTarget } from '../rules';
+import { SpellPickGroup } from './SpellPickGroup';
 import { useSheet } from './store';
 import { useSrd } from './useSrd';
 
@@ -32,6 +33,7 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
   const [subPick, setSubclassId] = useState<string | null>(null); // null — первый из SRD
   const [addProfs, setAddProfs] = useState(true);
   const [skipped, setSkipped] = useState<string[]>([]);
+  const [spellSel, setSpellSel] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
 
   // Мультикласс — только в класс, которого у персонажа ещё нет (в любой редакции):
@@ -73,9 +75,11 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
     ...(subclassId ? { subclassId } : {}),
     skipFeatures: skipped,
     addProficiencies: addProfs,
+    spells: spellSel,
   };
-  const p = useMemo(() => previewLevelUp(c, choice, srd, speciesSrd), [c, srd, speciesSrd, JSON.stringify(choice)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const p = useMemo(() => previewLevelUp(c, choice, srd, speciesSrd, lang), [c, srd, speciesSrd, lang, JSON.stringify(choice)]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const missing = p.spellPicks.reduce((n, pk) => n + Math.max(0, Math.min(pk.choose, pk.from.length) - pickedSpells(choice, pk).length), 0);
   const rollInvalid = hpMode === 'roll' && !p.isFirstClass && !(Number.isInteger(rollValue) && rollValue >= 1 && rollValue <= p.hp.dieMax);
   const customInvalid = mode.kind === 'new' && key === 'custom' && !customName.trim();
   const profList = p.gains ? [
@@ -195,6 +199,17 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
             </ul>
           </>
         )}
+        {srd && p.spellPicks.length > 0 && (
+          <div className="levelup-spells">
+            <h3>{t('levelUp.newSpells')}</h3>
+            {p.spellPicks.map((pk) => (
+              <SpellPickGroup key={pk.key} p={pk} picked={choice} edition={classEdition} srd={srd} loc={loc}
+                onSet={(key, ids) => setSpellSel((x) => ({ ...x, [key]: ids }))}
+                taken={p.spellPicks.filter((o) => o.key !== pk.key).flatMap((o) => pickedSpells(choice, o))} />
+            ))}
+            {missing > 0 && <p className="muted small">{t('levelUp.spellsLeft', { count: missing })}</p>}
+          </div>
+        )}
         {p.speciesSpells.length > 0 && (
           <>
             <h3>{t('levelUp.speciesSpells', { species: loc(c.info.species?.name) })}</h3>
@@ -209,7 +224,7 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
             </ul>
           </>
         )}
-        {p.newSpellLevel && <p className="hl">✦ {t('levelUp.newSpellLevel', { level: p.newSpellLevel })}</p>}
+        {p.newSpellLevel && <p className="hl">✦ {t(p.spellPicks.length ? 'levelUp.newSpellLevelShort' : 'levelUp.newSpellLevel', { level: p.newSpellLevel })}</p>}
       </div>
 
       {p.subclassDue && (

@@ -1,7 +1,7 @@
 import { syncClassResources } from '../content/classResources';
 import { produce } from 'immer';
 import { CLASS_CATALOG, classDefFor, contentSource, type ClassDef, type ClassKey } from '../content/classes';
-import { classFeaturesAt, featureFromSrd, subclassFeaturesUpTo, type Srd, type SrdFeature } from '../content/srd';
+import { classFeaturesAt, featureFromSrd, spellFromSrd, subclassFeaturesUpTo, type Srd, type SrdFeature } from '../content/srd';
 import { newId } from '../model/factory';
 import type { Ability, Character, CharacterClass, Edition, Localized } from '../model/schema';
 import { ABILITY_ABBR, proficiencyBonus, totalLevel } from './core';
@@ -9,6 +9,8 @@ import { deriveSheet } from './derive';
 import { averageHitDie } from './hp';
 import { spellSlots } from './spellcasting';
 import { missingSpeciesSpells, speciesSpellEntry, type SpeciesSpell } from './speciesSpells';
+import { pickedSpells, type SpellPick } from './creationSpells';
+import { classSpellsOf, levelUpSpellPicks } from './levelUpSpells';
 
 /** Мастер повышения уровня (§4.7.1): чистые функции предпросмотра и применения. */
 
@@ -34,6 +36,8 @@ export interface LevelUpChoice {
   skipFeatures?: string[];
   /** Добавить владения нового класса (стартовые или мультикласса). */
   addProficiencies: boolean;
+  /** Выбранные новые заклинания класса: ключ группы ('lvl:cantrips', 'lvl:spells') → id SRD. */
+  spells?: Record<string, string[]>;
 }
 
 export interface LevelUpPreview {
@@ -65,6 +69,8 @@ export interface LevelUpPreview {
   features: SrdFeature[];
   /** Заклинания расы, положенные на новом уровне персонажа (Адское наследие, линии эльфов…). */
   speciesSpells: SpeciesSpell[];
+  /** Новые заговоры и заклинания класса на выбор. */
+  spellPicks: SpellPick[];
 }
 
 const pick = (l: Localized, lang: 'ru' | 'en') => l[lang] ?? l.en ?? l.ru ?? '';
@@ -129,7 +135,7 @@ function bumpLevel(c: Character, choice: LevelUpChoice): { next: Character; cl: 
 const speciesSrdFor = (c: Character, ...srds: (Srd | undefined)[]) =>
   srds.find((x) => x && c.info.species?.ref && x.source === c.info.species.ref.source);
 
-export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd, speciesSrd?: Srd): LevelUpPreview {
+export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd, speciesSrd?: Srd, lang: 'ru' | 'en' = 'ru'): LevelUpPreview {
   const before = deriveSheet(c);
   const { next, cl, def, isNew } = bumpLevel(c, choice);
   const after = deriveSheet(next);
@@ -218,6 +224,7 @@ export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd, s
       const ssrd = speciesSrdFor(c, speciesSrd, srd);
       return ssrd ? missingSpeciesSpells(c, ssrd, totalLevel(next)) : [];
     })(),
+    spellPicks: levelUpSpellPicks(c, cl, def?.key, cl.entry.edition, lvl, scores, srd, lang),
   };
 }
 
@@ -226,7 +233,7 @@ export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd, s
  * Текущие хиты растут на прирост максимума (персонаж не «теряет» хиты от повышения).
  */
 export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | 'en', srd?: Srd, speciesSrd?: Srd): Character {
-  const p = previewLevelUp(c, choice, srd, speciesSrd);
+  const p = previewLevelUp(c, choice, srd, speciesSrd, lang);
   const { next, cl } = bumpLevel(c, choice);
   const className = pick(cl.entry.name, lang);
   const levelTag = `${className} ${cl.level}`;
@@ -280,6 +287,24 @@ export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | '
     // Заклинания расы нового уровня (тифлинг: Адское возмездие на 3-м, Тьма на 5-м…).
     const ssrd = speciesSrdFor(c, speciesSrd, srd);
     if (ssrd) for (const x of p.speciesSpells) d.spells.push(speciesSpellEntry(ssrd, x, pick(c.info.species!.name, lang) || undefined));
+
+    // Новые заклинания класса, выбранные в мастере. Волшебник: в книгу — все,
+    // подготовлены — пока подготовленных меньше положенного.
+    if (srd) {
+      let preparedNow = classSpellsOf(d as Character, dcl).filter((s) => s.level > 0 && s.prepared).length;
+      for (const pk of p.spellPicks) {
+        for (const sid of pickedSpells(choice, pk)) {
+          const s = srd.byId.spells.get(sid);
+          if (!s || d.spells.some((e) => e.entry.ref?.id === sid)) continue;
+          const e = spellFromSrd(srd, s, dcl.id);
+          if (!pk.cantrips) {
+            e.prepared = pk.prepared === undefined || preparedNow < pk.prepared;
+            if (e.prepared) preparedNow++;
+          }
+          d.spells.push(e);
+        }
+      }
+    }
 
     // Ресурсы классов (Ярость, Второе дыхание…) — добавляются и обновляются сами.
     syncClassResources(d.resources, d as Character, newId);

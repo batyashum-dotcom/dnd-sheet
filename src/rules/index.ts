@@ -16,3 +16,4 @@ export * from './levelup';
 export * from './creation';
 export * from './creationSpells';
 export * from './speciesSpells';
+export * from './levelUpSpells';

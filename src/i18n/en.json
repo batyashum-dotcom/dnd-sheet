@@ -486,7 +486,11 @@
     "featuresSrdHint": "Checked SRD features are added to the sheet; read them under Features. Mark choices inside features (fighting style, expertise) in the editor.",
     "speciesSpells": "Species spells ({{species}})",
     "freeUses": "{{n}}× per long rest without a slot",
-    "pbTimes": "PB"
+    "pbTimes": "PB",
+    "newSpells": "New spells",
+    "spellsLeft_one": "{{count}} spell not chosen yet — you can add it later in the editor.",
+    "spellsLeft_other": "{{count}} spells not chosen yet — you can add them later in the editor.",
+    "newSpellLevelShort": "Level {{level}} spells are now available."
   },
   "origin": {
     "class": "Class",

@@ -114,7 +114,7 @@ const byLevelThenName = (srd: Srd, lang: 'ru' | 'en') => (a: string, b: string) 
   return x.level - y.level || n(x).localeCompare(n(y));
 };
 
-function spellIds(srd: Srd, lists: ClassKey[], cantrips: boolean, maxLevel: number, lang: 'ru' | 'en'): string[] {
+export function spellIds(srd: Srd, lists: ClassKey[], cantrips: boolean, maxLevel: number, lang: 'ru' | 'en'): string[] {
   return srd.spells
     .filter((s) => (cantrips ? s.level === 0 : s.level >= 1 && s.level <= maxLevel) && s.classes.some((c) => lists.includes(c)))
     .map((s) => s.id)
@@ -181,13 +181,16 @@ export function spellChoices(d: CreationDraft, srd: Srd | undefined, scores: Rec
   return out;
 }
 
+/** Выбор заклинаний по группам: черновик создания или выбор при повышении уровня. */
+export type PickedSpells = { spells?: Record<string, string[]> };
+
 /** Выбранные в группе заклинания, только допустимые и не больше положенного. */
-export function pickedSpells(d: CreationDraft, p: SpellPick): string[] {
+export function pickedSpells(d: PickedSpells, p: SpellPick): string[] {
   return (d.spells?.[p.key] ?? []).filter((id) => p.from.includes(id)).slice(0, p.choose);
 }
 
 /** Сколько ещё не выбрано (для подсказки «Не всё выбрано»). */
-export function missingSpellPicks(d: CreationDraft, picks: SpellPick[]): SpellPick[] {
+export function missingSpellPicks(d: PickedSpells, picks: SpellPick[]): SpellPick[] {
   return picks.filter((p) => (p.listChoice && !p.lists.length) || pickedSpells(d, p).length < Math.min(p.choose, p.from.length));
 }
 
