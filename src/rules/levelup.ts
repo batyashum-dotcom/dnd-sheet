@@ -1,7 +1,8 @@
 import { syncClassResources } from '../content/classResources';
 import { produce } from 'immer';
 import { CLASS_CATALOG, classDefFor, contentSource, type ClassDef, type ClassKey } from '../content/classes';
-import { classFeaturesAt, featureFromSrd, spellFromSrd, subclassFeaturesUpTo, type Srd, type SrdFeature } from '../content/srd';
+import { classFeaturesAt, featureFromSrd, spellFromSrd, subclassFeaturesUpTo, type Srd, type SrdFeature, type SrdSpell } from '../content/srd';
+import { subclassSpellIds } from '../content/subclassSpells';
 import { newId } from '../model/factory';
 import type { Ability, Character, CharacterClass, Edition, Localized } from '../model/schema';
 import { ABILITY_ABBR, proficiencyBonus, totalLevel } from './core';
@@ -71,6 +72,8 @@ export interface LevelUpPreview {
   speciesSpells: SpeciesSpell[];
   /** Новые заговоры и заклинания класса на выбор. */
   spellPicks: SpellPick[];
+  /** Заклинания подкласса, которые станут всегда подготовленными (домен Жизни, клятва Преданности…). */
+  subclassSpells: SrdSpell[];
 }
 
 const pick = (l: Localized, lang: 'ru' | 'en') => l[lang] ?? l.en ?? l.ru ?? '';
@@ -181,6 +184,8 @@ export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd, s
   }
 
   const subclassDue = Boolean(def && lvl >= def.subclassLevel && !cl.subclass);
+  // Подкласс из справочника: уже выбранный или выбираемый на этом уровне.
+  const subId = cl.subclass?.ref?.source === srd?.source ? cl.subclass?.ref?.id : subclassDue ? choice.subclassId : undefined;
   const features: SrdFeature[] = [];
   if (srd && def && srd.edition === cl.entry.edition) {
     const have = new Set(c.features.map((f) => f.entry.ref?.id).filter(Boolean));
@@ -224,7 +229,13 @@ export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd, s
       const ssrd = speciesSrdFor(c, speciesSrd, srd);
       return ssrd ? missingSpeciesSpells(c, ssrd, totalLevel(next)) : [];
     })(),
-    spellPicks: levelUpSpellPicks(c, cl, def?.key, cl.entry.edition, lvl, scores, srd, lang),
+    spellPicks: levelUpSpellPicks(c, cl, def?.key, cl.entry.edition, lvl, scores, srd, lang, subId),
+    subclassSpells: (() => {
+      if (!srd || srd.edition !== cl.entry.edition || !subId) return [];
+      // Уже всегда подготовленные не показываем; выбранные раньше как обычные — станут «всегда».
+      const always = new Set(c.spells.filter((x) => x.alwaysPrepared).map((x) => x.entry.ref?.id));
+      return subclassSpellIds(subId, lvl).filter((id) => !always.has(id)).map((id) => srd.byId.spells.get(id)).filter((x): x is SrdSpell => Boolean(x));
+    })(),
   };
 }
 
@@ -303,6 +314,15 @@ export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | '
           }
           d.spells.push(e);
         }
+      }
+    }
+
+    // Заклинания подкласса: всегда подготовлены. Если такое уже выбрано как обычное — помечаем.
+    if (srd) {
+      for (const s of p.subclassSpells) {
+        const have = d.spells.find((e) => e.entry.ref?.id === s.id && !e.item);
+        if (have) { have.alwaysPrepared = true; have.prepared = true; have.classId ??= dcl.id; continue; }
+        d.spells.push({ ...spellFromSrd(srd, s, dcl.id), prepared: true, alwaysPrepared: true });
       }
     }
 

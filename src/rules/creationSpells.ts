@@ -2,6 +2,7 @@ import { CLASS_CATALOG, type ClassKey } from '../content/classes';
 import type { Srd, SrdSpell } from '../content/srd';
 import type { Ability, Edition, Localized } from '../model/schema';
 import type { CreationDraft } from './creation';
+import { SUBCLASS_EXPANDED } from '../content/subclassSpells';
 
 /**
  * Заклинания, которые выбирают при создании персонажа (PHB 2014 и 2024, SRD 5.1/5.2):
@@ -121,6 +122,14 @@ export function spellIds(srd: Srd, lists: ClassKey[], cantrips: boolean, maxLeve
     .sort(byLevelThenName(srd, lang));
 }
 
+/** Добавить расширенный список подкласса (Исчадие 2014) — круги не выше maxLevel. */
+export function withExpanded(srd: Srd, ids: string[], subclassId: string | undefined, maxLevel: number): string[] {
+  const extra = (subclassId ? SUBCLASS_EXPANDED[subclassId] ?? [] : [])
+    .filter((id) => { const s = srd.byId.spells.get(id); return s && s.level >= 1 && s.level <= maxLevel && !ids.includes(id); });
+  if (!extra.length) return ids;
+  return [...ids, ...extra].sort((a, b) => srd.byId.spells.get(a)!.level - srd.byId.spells.get(b)!.level);
+}
+
 const MAGIC_INITIATE_LISTS: ClassKey[] = ['cleric', 'druid', 'wizard'];
 
 /** Все выборы заклинаний для черновика (пусто — шаг «Заклинания» не нужен). */
@@ -141,7 +150,7 @@ export function spellChoices(d: CreationDraft, srd: Srd | undefined, scores: Rec
       if (counts.spells > 0) {
         out.push({
           key: 'class:spells', source: 'class', label: def.name, cantrips: false, maxLevel, choose: counts.spells, lists: [key],
-          from: spellIds(srd, [key], false, maxLevel, lang), ...(counts.prepared !== undefined ? { prepared: counts.prepared } : {}),
+          from: withExpanded(srd, spellIds(srd, [key], false, maxLevel, lang), d.subclassId, maxLevel), ...(counts.prepared !== undefined ? { prepared: counts.prepared } : {}),
         });
       }
     }

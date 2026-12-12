@@ -210,6 +210,15 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
             {missing > 0 && <p className="muted small">{t('levelUp.spellsLeft', { count: missing })}</p>}
           </div>
         )}
+        {p.subclassSpells.length > 0 && (
+          <>
+            <h3>{t('levelUp.subclassSpells')}</h3>
+            <p className="small">
+              {p.subclassSpells.map((x) => loc(x.name)).join(', ')}
+              <span className="muted"> · {t('levelUp.subclassSpellsHint')}</span>
+            </p>
+          </>
+        )}
         {p.speciesSpells.length > 0 && (
           <>
             <h3>{t('levelUp.speciesSpells', { species: loc(c.info.species?.name) })}</h3>

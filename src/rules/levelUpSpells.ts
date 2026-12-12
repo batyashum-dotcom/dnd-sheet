@@ -1,7 +1,7 @@
 import { CLASS_CATALOG, type ClassKey } from '../content/classes';
 import type { Srd } from '../content/srd';
 import type { Ability, Character, CharacterClass, Edition } from '../model/schema';
-import { classSpellCounts, maxSpellLevel, spellIds, type SpellPick } from './creationSpells';
+import { classSpellCounts, maxSpellLevel, spellIds, withExpanded, type SpellPick } from './creationSpells';
 
 /**
  * Новые заклинания класса при повышении уровня (PHB 2014/2024): заговоры и известные/подготовленные
@@ -17,7 +17,7 @@ export function classSpellsOf(c: Character, cl: Pick<CharacterClass, 'id'>) {
 
 export function levelUpSpellPicks(
   c: Character, cl: Pick<CharacterClass, 'id' | 'entry'>, key: ClassKey | undefined, edition: Edition,
-  newLevel: number, scores: Record<Ability, number>, srd: Srd | undefined, lang: 'ru' | 'en' = 'ru',
+  newLevel: number, scores: Record<Ability, number>, srd: Srd | undefined, lang: 'ru' | 'en' = 'ru', subclassId?: string,
 ): SpellPick[] {
   if (!key || !srd || srd.edition !== edition) return [];
   const def = CLASS_CATALOG[edition].find((x) => x.key === key);
@@ -40,7 +40,7 @@ export function levelUpSpellPicks(
   if (nS > 0 && maxLevel > 0) {
     out.push({
       key: 'lvl:spells', source: 'class', label: def.name, cantrips: false, maxLevel, choose: nS, lists: [key],
-      from: fresh(spellIds(srd, [key], false, maxLevel, lang)),
+      from: fresh(withExpanded(srd, spellIds(srd, [key], false, maxLevel, lang), subclassId, maxLevel)),
       ...(after.prepared !== undefined ? { prepared: after.prepared } : {}),
     });
   }

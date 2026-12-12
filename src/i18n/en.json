@@ -490,7 +490,9 @@
     "newSpells": "New spells",
     "spellsLeft_one": "{{count}} spell not chosen yet — you can add it later in the editor.",
     "spellsLeft_other": "{{count}} spells not chosen yet — you can add them later in the editor.",
-    "newSpellLevelShort": "Level {{level}} spells are now available."
+    "newSpellLevelShort": "Level {{level}} spells are now available.",
+    "subclassSpells": "Subclass spells",
+    "subclassSpellsHint": "always prepared, don't count against your limit"
   },
   "origin": {
     "class": "Class",
