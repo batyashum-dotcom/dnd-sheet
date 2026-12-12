@@ -11,7 +11,7 @@ import { averageHitDie } from './hp';
 import { spellSlots } from './spellcasting';
 import { missingSpeciesSpells, speciesSpellEntry, type SpeciesSpell } from './speciesSpells';
 import { pickedSpells, type SpellPick } from './creationSpells';
-import { classSpellsOf, levelUpSpellPicks } from './levelUpSpells';
+import { classSpellsOf, levelUpSpellPicks, levelUpSwaps, type SpellSwapOption, type SwapKind } from './levelUpSpells';
 
 /** Мастер повышения уровня (§4.7.1): чистые функции предпросмотра и применения. */
 
@@ -39,6 +39,8 @@ export interface LevelUpChoice {
   addProficiencies: boolean;
   /** Выбранные новые заклинания класса: ключ группы ('lvl:cantrips', 'lvl:spells') → id SRD. */
   spells?: Record<string, string[]>;
+  /** Замена: какое заклинание из листа убрать (id записи) и какое из SRD взять. */
+  swaps?: Partial<Record<SwapKind, { remove?: string; add?: string }>>;
 }
 
 export interface LevelUpPreview {
@@ -74,6 +76,8 @@ export interface LevelUpPreview {
   spellPicks: SpellPick[];
   /** Заклинания подкласса, которые станут всегда подготовленными (домен Жизни, клятва Преданности…). */
   subclassSpells: SrdSpell[];
+  /** Что можно заменить на этом уровне (известное заклинание, заговор 2024). */
+  swaps: SpellSwapOption[];
 }
 
 const pick = (l: Localized, lang: 'ru' | 'en') => l[lang] ?? l.en ?? l.ru ?? '';
@@ -230,6 +234,7 @@ export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd, s
       return ssrd ? missingSpeciesSpells(c, ssrd, totalLevel(next)) : [];
     })(),
     spellPicks: levelUpSpellPicks(c, cl, def?.key, cl.entry.edition, lvl, scores, srd, lang, subId),
+    swaps: isNew ? [] : levelUpSwaps(c, cl, def?.key, cl.entry.edition, lvl, srd, lang, subId),
     subclassSpells: (() => {
       if (!srd || srd.edition !== cl.entry.edition || !subId) return [];
       // Уже всегда подготовленные не показываем; выбранные раньше как обычные — станут «всегда».
@@ -308,12 +313,29 @@ export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | '
           const s = srd.byId.spells.get(sid);
           if (!s || d.spells.some((e) => e.entry.ref?.id === sid)) continue;
           const e = spellFromSrd(srd, s, dcl.id);
-          if (!pk.cantrips) {
+          if (pk.arcanum) {
+            e.prepared = true;
+            e.alwaysPrepared = true;
+            e.freeUses = { max: '1', used: 0, recharge: 'long', from: pick(pk.label, lang) };
+          } else if (!pk.cantrips) {
             e.prepared = pk.prepared === undefined || preparedNow < pk.prepared;
             if (e.prepared) preparedNow++;
           }
           d.spells.push(e);
         }
+      }
+    }
+
+    // Замена заклинания: убрать выбранное и взять новое (подготовленность сохраняется).
+    if (srd) {
+      const picked = new Set(p.spellPicks.flatMap((pk) => pickedSpells(choice, pk)));
+      for (const o of p.swaps) {
+        const sw = choice.swaps?.[o.kind];
+        const old = sw?.remove ? o.known.find((x) => x.id === sw.remove) : undefined;
+        const s = sw?.add && o.from.includes(sw.add) && !picked.has(sw.add) ? srd.byId.spells.get(sw.add) : undefined;
+        if (!old || !s || d.spells.some((e) => e.entry.ref?.id === s.id)) continue;
+        d.spells = d.spells.filter((e) => e.id !== old.id);
+        d.spells.push({ ...spellFromSrd(srd, s, dcl.id), prepared: s.level === 0 || old.prepared });
       }
     }
 

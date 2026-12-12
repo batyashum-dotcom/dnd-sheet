@@ -26,6 +26,22 @@ export interface SpellPick {
   prepared?: number;
   /** «Посвящённый в магию»: список выбирает игрок (Жрец, Друид, Волшебник). */
   listChoice?: { key: string; options: ClassKey[] };
+  /** Только заклинания ровно этого круга (Таинственный арканум). */
+  exactLevel?: number;
+  /** Таинственный арканум колдуна: раз за длинный отдых без ячейки. */
+  arcanum?: boolean;
+}
+
+/** Таинственный арканум колдуна (2014 и 2024): уровень колдуна → круг заклинания. */
+export const ARCANUM_LEVELS: Record<number, number> = { 11: 6, 13: 7, 15: 8, 17: 9 };
+export const ARCANUM_LABEL = { ru: 'Таинственный арканум', en: 'Mystic Arcanum' };
+
+/** Группа выбора арканума заданного круга. */
+export function arcanumPick(srd: Srd, key: string, circle: number, lang: 'ru' | 'en'): SpellPick {
+  return {
+    key, source: 'class', label: ARCANUM_LABEL, cantrips: false, maxLevel: circle, exactLevel: circle, arcanum: true, choose: 1, lists: ['warlock'],
+    from: spellIds(srd, ['warlock'], false, circle, lang).filter((id) => srd.byId.spells.get(id)!.level === circle),
+  };
 }
 
 type Table = Partial<Record<ClassKey, number[]>>;
@@ -153,6 +169,13 @@ export function spellChoices(d: CreationDraft, srd: Srd | undefined, scores: Rec
           from: withExpanded(srd, spellIds(srd, [key], false, maxLevel, lang), d.subclassId, maxLevel), ...(counts.prepared !== undefined ? { prepared: counts.prepared } : {}),
         });
       }
+    }
+  }
+
+  // Колдун 11+: Таинственный арканум каждого положенного круга.
+  if (d.cls?.kind === 'catalog' && d.cls.key === 'warlock') {
+    for (const [lvl, circle] of Object.entries(ARCANUM_LEVELS)) {
+      if (d.level >= Number(lvl)) out.push(arcanumPick(srd, `class:arcanum${circle}`, circle, lang));
     }
   }
 

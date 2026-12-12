@@ -342,7 +342,12 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
         const s = sameEdition.byId.spells.get(sid);
         if (!s || x.spells.some((e) => e.entry.ref?.id === sid)) return;
         const e = spellFromSrd(sameEdition, s, p.source === 'class' ? classId : undefined);
-        if (p.cantrips) e.prepared = true;
+        if (p.arcanum) {
+          // Таинственный арканум: всегда готов, раз за длинный отдых без ячейки.
+          e.prepared = true;
+          e.alwaysPrepared = true;
+          e.freeUses = { max: '1', used: 0, recharge: 'long', from: pick(p.label, lang) };
+        } else if (p.cantrips) e.prepared = true;
         // Волшебник: в книге больше, чем подготовлено, — подготовлены первые выбранные.
         else if (p.source === 'class') e.prepared = p.prepared === undefined || n < p.prepared;
         // Заклинание черты всегда подготовлено и раз в день творится без ячейки («Посвящённый в магию»).

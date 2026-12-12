@@ -34,6 +34,7 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
   const [addProfs, setAddProfs] = useState(true);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [spellSel, setSpellSel] = useState<Record<string, string[]>>({});
+  const [swaps, setSwaps] = useState<NonNullable<LevelUpChoice['swaps']>>({});
   const [busy, setBusy] = useState(false);
 
   // Мультикласс — только в класс, которого у персонажа ещё нет (в любой редакции):
@@ -76,6 +77,7 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
     skipFeatures: skipped,
     addProficiencies: addProfs,
     spells: spellSel,
+    swaps,
   };
   const p = useMemo(() => previewLevelUp(c, choice, srd, speciesSrd, lang), [c, srd, speciesSrd, lang, JSON.stringify(choice)]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -208,6 +210,42 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
                 taken={p.spellPicks.filter((o) => o.key !== pk.key).flatMap((o) => pickedSpells(choice, o))} />
             ))}
             {missing > 0 && <p className="muted small">{t('levelUp.spellsLeft', { count: missing })}</p>}
+          </div>
+        )}
+        {srd && p.swaps.length > 0 && (
+          <div className="levelup-swaps">
+            <h3>{t('levelUp.swapTitle')}</h3>
+            <p className="muted small">{t('levelUp.swapHint')}</p>
+            {p.swaps.map((o) => {
+              const sw = swaps[o.kind] ?? {};
+              const pickedNow = new Set(p.spellPicks.flatMap((pk) => pickedSpells(choice, pk)));
+              const levels = [...new Set(o.from.map((id) => srd.byId.spells.get(id)!.level))];
+              const set = (patch: { remove?: string; add?: string }) => setSwaps((x) => ({ ...x, [o.kind]: { ...x[o.kind], ...patch } }));
+              return (
+                <div key={o.kind} className="swap-row">
+                  <label className="field">
+                    <span>{t(o.kind === 'cantrip' ? 'levelUp.swapCantripOut' : 'levelUp.swapSpellOut')}</span>
+                    <select value={sw.remove ?? ''} onChange={(e) => set({ remove: e.target.value || undefined })}>
+                      <option value="">{t('levelUp.swapNone')}</option>
+                      {o.known.map((x) => <option key={x.id} value={x.id}>{loc(x.entry.name)}{x.level ? ` (${x.level})` : ''}</option>)}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>{t('levelUp.swapIn')}</span>
+                    <select value={sw.add ?? ''} disabled={!sw.remove} onChange={(e) => set({ add: e.target.value || undefined })}>
+                      <option value="">—</option>
+                      {levels.map((lvl) => (
+                        <optgroup key={lvl} label={lvl === 0 ? t('srd.cantrip') : t('sheet.slotLevel', { level: lvl })}>
+                          {o.from.filter((id) => srd.byId.spells.get(id)!.level === lvl).map((id) => (
+                            <option key={id} value={id} disabled={pickedNow.has(id)}>{loc(srd.byId.spells.get(id)!.name)}</option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              );
+            })}
           </div>
         )}
         {p.subclassSpells.length > 0 && (

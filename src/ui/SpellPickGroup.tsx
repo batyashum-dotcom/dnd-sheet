@@ -28,11 +28,12 @@ export function SpellPickGroup({ p, picked, edition, onSet, srd, loc, taken }: {
     return [s.name.ru, s.name.en].some((n) => n?.toLowerCase().includes(q));
   });
   const levels = [...new Set(shown.map((id) => srd.byId.spells.get(id)!.level))];
-  const title = p.cantrips ? t('create.spells.cantrips') : p.maxLevel > 1 ? t('create.spells.upTo', { max: p.maxLevel }) : t('create.spells.level1');
+  const title = p.cantrips ? t('create.spells.cantrips') : p.exactLevel ? t('create.spells.exact', { level: p.exactLevel }) : p.maxLevel > 1 ? t('create.spells.upTo', { max: p.maxLevel }) : t('create.spells.level1');
 
   return (
     <div className="choice-group spell-pick">
       <h3>{loc(p.label)} · {title} <span className="muted small">({chosen.length}/{p.choose})</span></h3>
+      {p.arcanum && <p className="small">{t('create.spells.arcanumHint')}</p>}
       {p.prepared !== undefined && <p className="small">{t('create.spells.book', { count: p.choose, prepared: Math.min(p.prepared, p.choose) })}</p>}
       {p.listChoice && (
         <div className="chips" role="radiogroup" aria-label={t('create.spells.pickList')}>

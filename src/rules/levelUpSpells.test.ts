@@ -57,7 +57,7 @@ describe('новые заклинания при повышении уровня
   it('воин без заклинаний и уровень без прибавки — ничего не предлагается', () => {
     expect(picks(make('2024', 'fighter', 2), srd24)).toEqual([]);
     // Колдун 2014, 10 → 11: заговоров и известных не прибавляется.
-    expect(picks(make('2014', 'warlock', 10, { str: 8, dex: 14, con: 13, int: 10, wis: 12, cha: 15 }), srd14)).toEqual([['lvl:spells', 1, 5]]);
+    expect(picks(make('2014', 'warlock', 10, { str: 8, dex: 14, con: 13, int: 10, wis: 12, cha: 15 }), srd14)).toEqual([['lvl:spells', 1, 5], ['lvl:arcanum', 1, 6]]);
   });
 
   it('не выбрано — ничего не добавляется', () => {

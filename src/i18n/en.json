@@ -492,7 +492,13 @@
     "spellsLeft_other": "{{count}} spells not chosen yet — you can add them later in the editor.",
     "newSpellLevelShort": "Level {{level}} spells are now available.",
     "subclassSpells": "Subclass spells",
-    "subclassSpellsHint": "always prepared, don't count against your limit"
+    "subclassSpellsHint": "always prepared, don't count against your limit",
+    "swapTitle": "Replace a spell",
+    "swapHint": "When you gain a level you may replace one known spell (and, in 2024, one cantrip). Optional.",
+    "swapSpellOut": "Remove spell",
+    "swapCantripOut": "Remove cantrip",
+    "swapIn": "Replace with",
+    "swapNone": "— no change —"
   },
   "origin": {
     "class": "Class",
@@ -770,7 +776,9 @@
       "leftCantrips_one": "{{count}} cantrip left to choose",
       "leftCantrips_other": "{{count}} cantrips left to choose",
       "leftSpells_one": "{{count}} spell left to choose",
-      "leftSpells_other": "{{count}} spells left to choose"
+      "leftSpells_other": "{{count}} spells left to choose",
+      "exact": "level {{level}} spell",
+      "arcanumHint": "Once per long rest without a slot; doesn't count as a known spell."
     }
   },
   "part": {

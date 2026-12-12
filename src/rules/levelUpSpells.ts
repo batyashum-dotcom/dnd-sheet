@@ -1,7 +1,7 @@
 import { CLASS_CATALOG, type ClassKey } from '../content/classes';
 import type { Srd } from '../content/srd';
-import type { Ability, Character, CharacterClass, Edition } from '../model/schema';
-import { classSpellCounts, maxSpellLevel, spellIds, withExpanded, type SpellPick } from './creationSpells';
+import type { Ability, Character, CharacterClass, Edition, SpellEntry } from '../model/schema';
+import { ARCANUM_LEVELS, arcanumPick, classSpellCounts, maxSpellLevel, spellIds, withExpanded, type SpellPick } from './creationSpells';
 
 /**
  * Новые заклинания класса при повышении уровня (PHB 2014/2024): заговоры и известные/подготовленные
@@ -43,6 +43,53 @@ export function levelUpSpellPicks(
       from: fresh(withExpanded(srd, spellIds(srd, [key], false, maxLevel, lang), subclassId, maxLevel)),
       ...(after.prepared !== undefined ? { prepared: after.prepared } : {}),
     });
+  }
+  // Колдун 11/13/15/17: Таинственный арканум (если такого круга у колдуна ещё нет).
+  const circle = key === 'warlock' ? ARCANUM_LEVELS[newLevel] : undefined;
+  if (circle) {
+    const single = c.classes.length <= 1;
+    const has = c.spells.some((s) => s.level === circle && !s.item && (s.classId === cl.id || (single && !s.classId)));
+    if (!has) {
+      const p = arcanumPick(srd, 'lvl:arcanum', circle, lang);
+      out.push({ ...p, from: fresh(p.from) });
+    }
+  }
+  return out;
+}
+
+/**
+ * Замена при повышении уровня (PHB/SRD): известное заклинание — 2014 бард, чародей, колдун, следопыт;
+ * 2024 бард, чародей, колдун. Заговор — только 2024: бард, жрец, друид, чародей, колдун.
+ * (Паладин и следопыт 2024, волшебник меняют заклинания после длинного отдыха.)
+ */
+const SWAP_SPELL: Record<Edition, ClassKey[]> = { 2014: ['bard', 'sorcerer', 'warlock', 'ranger'], 2024: ['bard', 'sorcerer', 'warlock'] };
+const SWAP_CANTRIP: Record<Edition, ClassKey[]> = { 2014: [], 2024: ['bard', 'cleric', 'druid', 'sorcerer', 'warlock'] };
+
+export type SwapKind = 'cantrip' | 'spell';
+export interface SpellSwapOption {
+  kind: SwapKind;
+  /** Что можно убрать: заклинания класса в листе. */
+  known: SpellEntry[];
+  /** На что заменить: id SRD (без уже известных). */
+  from: string[];
+}
+
+export function levelUpSwaps(
+  c: Character, cl: Pick<CharacterClass, 'id'>, key: ClassKey | undefined, edition: Edition,
+  newLevel: number, srd: Srd | undefined, lang: 'ru' | 'en' = 'ru', subclassId?: string,
+): SpellSwapOption[] {
+  if (!key || !srd || srd.edition !== edition || newLevel < 2) return [];
+  const mine = classSpellsOf(c, cl);
+  const known = new Set(c.spells.map((s) => s.entry.ref?.id).filter(Boolean));
+  const out: SpellSwapOption[] = [];
+  if (SWAP_CANTRIP[edition].includes(key)) {
+    const k = mine.filter((s) => s.level === 0);
+    if (k.length) out.push({ kind: 'cantrip', known: k, from: spellIds(srd, [key], true, 0, lang).filter((id) => !known.has(id)) });
+  }
+  const maxLevel = maxSpellLevel(key, edition, newLevel);
+  if (SWAP_SPELL[edition].includes(key) && maxLevel > 0) {
+    const k = mine.filter((s) => s.level > 0);
+    if (k.length) out.push({ kind: 'spell', known: k, from: withExpanded(srd, spellIds(srd, [key], false, maxLevel, lang), subclassId, maxLevel).filter((id) => !known.has(id)) });
   }
   return out;
 }
