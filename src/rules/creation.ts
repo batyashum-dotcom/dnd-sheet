@@ -6,6 +6,7 @@ import { ABILITIES, SKILLS, type Ability, type Character, type CharacterClass, t
 import { XP_THRESHOLDS } from './core';
 import { deriveSheet } from './derive';
 import { FIXED_TRAIT_SPELLS, missingSpellPicks, pickedSpells, spellChoices } from './creationSpells';
+import { applyClassPicks, classChoiceOptions, type ClassChoiceOption, type ClassPicks } from './classChoices';
 import { applyLevelUp } from './levelup';
 
 /**
@@ -31,6 +32,8 @@ export interface CreationDraft {
   level: number;
   cls?: ClassPick;
   subclassId?: string;
+  /** Боевой стиль и компетентность по уровню класса. */
+  classPicks?: Record<number, ClassPicks>;
   /** id умений SRD, с которых сняли галочку. */
   skipFeatures: string[];
   speciesId?: string;
@@ -268,6 +271,8 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
         ...(d.subclassId ? { subclassId: d.subclassId } : {}),
         skipFeatures: d.skipFeatures,
         addProficiencies: lvl === 1,
+        // Боевой стиль — на своём уровне; компетентность — ниже, когда навыки уже отмечены.
+        ...(d.classPicks?.[lvl]?.style ? { classPicks: { style: d.classPicks[lvl]!.style } } : {}),
       }, lang, sameEdition);
     }
   }
@@ -278,6 +283,17 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
     const skills = new Set<Skill>([...fixedSkills(d, sameEdition), ...d.classSkills]);
     for (const slot of originChoices(d, sameEdition)) if (slot.kind === 'skill') chosen(slot.key).forEach((s) => skills.add(s as Skill));
     for (const s of skills) if ((SKILLS as readonly string[]).includes(s)) x.proficiencies.skills[s] = 1;
+
+    // Компетентность класса (плут 1/6, бард, следопыт и волшебник 2024…) — из навыков с владением.
+    const cl0 = x.classes[0];
+    if (cl0 && d.cls?.kind === 'catalog') {
+      for (let lvl = 1; lvl <= Math.min(20, d.level); lvl++) {
+        const ex = d.classPicks?.[lvl]?.expertise;
+        if (!ex?.length) continue;
+        const opts = classChoiceOptions(x as Character, sameEdition, d.edition, d.cls.key, lvl, d.subclassId).filter((o) => o.kind === 'expertise');
+        applyClassPicks(x as Character, opts, { expertise: ex }, sameEdition, d.edition, cl0.id, lvl, lang);
+      }
+    }
 
     if (!o || !sameEdition) return;
     const profName = (id: string) => pick(o.profNames[id], lang) || id;
@@ -378,3 +394,18 @@ export function missingChoices(d: CreationDraft, srd?: Srd): { classSkills: numb
 }
 
 export const catalogFor = (edition: Edition) => CLASS_CATALOG[edition];
+
+/**
+ * Выборы класса при создании (боевой стиль, компетентность) по уровням класса до стартового.
+ * Варианты считаются по персонажу без этих выборов: навыки уже отмечены, стили ещё не взяты.
+ */
+export function creationClassChoices(d: CreationDraft, srd: Srd | undefined, lang: 'ru' | 'en' = 'ru'): { level: number; options: ClassChoiceOption[] }[] {
+  if (d.cls?.kind !== 'catalog' || !srd || srd.edition !== d.edition) return [];
+  const base = buildCharacter({ ...d, classPicks: {} }, srd, lang);
+  const out: { level: number; options: ClassChoiceOption[] }[] = [];
+  for (let lvl = 1; lvl <= Math.min(20, d.level); lvl++) {
+    const options = classChoiceOptions(base, srd, d.edition, d.cls.key, lvl, d.subclassId);
+    if (options.length) out.push({ level: lvl, options });
+  }
+  return out;
+}

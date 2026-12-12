@@ -46,7 +46,7 @@ export function weaponAttacks(
           ...(w.magicBonus ? [part('part.magic', 'Магия', w.magicBonus)] : []),
           ...(d20Penalty ? [part('part.exhaustion', 'Истощение', d20Penalty)] : []),
         ],
-        ['attack.all', `attack.${item.id}`],
+        ['attack.all', `attack.${w.kind}`, `attack.${item.id}`],
       );
       const dmgBonus = mod + w.magicBonus;
       return {
@@ -105,7 +105,7 @@ export function unarmedStrike(
       part('part.proficiency', 'Мастерство', pb),
       ...(d20Penalty ? [part('part.exhaustion', 'Истощение', d20Penalty)] : []),
     ],
-    ['attack.all', 'attack.unarmed'],
+    ['attack.all', 'attack.melee', 'attack.unarmed'],
   );
   const damage = die ? `${die}${signed(mod)}` : String(Math.max(0, 1 + mod));
   const damageParts = die ? [abilityPart(ability, mod)] : [part('part.base', 'Базовое', 1), abilityPart(ability, mod)];

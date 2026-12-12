@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CLASS_CATALOG, type ClassKey } from '../content/classes';
 import { ABILITIES, EDITIONS, type Ability, type Character, type CharacterClass, type Edition, type Localized } from '../model/schema';
-import { pickedSpells, previewLevelUp, type AsiChoice, type LevelUpChoice, type LevelUpTarget } from '../rules';
+import { pickedSpells, previewLevelUp, type AsiChoice, type ClassPicks, type LevelUpChoice, type LevelUpTarget } from '../rules';
+import { ClassChoicesFields } from './ClassChoicesFields';
 import { SpellPickGroup } from './SpellPickGroup';
+import { SrdText } from './SrdText';
 import { useSheet } from './store';
 import { useSrd } from './useSrd';
 
@@ -29,6 +31,9 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
   const [asiA, setAsiA] = useState<Ability>('str');
   const [asiB, setAsiB] = useState<Ability>('dex');
   const [feat, setFeat] = useState('');
+  const [featId, setFeatId] = useState('');
+  const [boonId, setBoonId] = useState('');
+  const [classPicks, setClassPicks] = useState<ClassPicks>({});
   const [subclass, setSubclass] = useState('');
   const [subPick, setSubclassId] = useState<string | null>(null); // null — первый из SRD
   const [addProfs, setAddProfs] = useState(true);
@@ -67,7 +72,7 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
   const rollValue = Number(roll);
   const asi: AsiChoice = asiMode === 'plus2' ? { mode: 'plus2', ability: asiA }
     : asiMode === 'plus1x2' ? { mode: 'plus1x2', abilities: [asiA, asiB] }
-    : { mode: 'feat', name: feat };
+    : { mode: 'feat', name: feat, ...(featId ? { featId } : {}) };
   const choice: LevelUpChoice = {
     target,
     hp: hpMode === 'roll' && Number.isInteger(rollValue) && rollValue >= 1 ? { mode: 'roll', value: rollValue } : { mode: 'average' },
@@ -78,6 +83,8 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
     addProficiencies: addProfs,
     spells: spellSel,
     swaps,
+    classPicks,
+    ...(boonId ? { epicBoonId: boonId } : {}),
   };
   const p = useMemo(() => previewLevelUp(c, choice, srd, speciesSrd, lang), [c, srd, speciesSrd, lang, JSON.stringify(choice)]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -312,14 +319,44 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
                 {ABILITIES.map((a) => <option key={a} value={a}>{t(`ability.${a}`)}</option>)}
               </select>
             )}
-            {asiMode === 'feat' && (
+            {asiMode === 'feat' && p.feats.length > 0 && (
+              <select value={featId} onChange={(e) => setFeatId(e.target.value)} aria-label={t('levelUp.asiMode.feat')}>
+                <option value="">{t('levelUp.customFeat')}</option>
+                {p.feats.map((f) => <option key={f.id} value={f.id}>{loc(f.name)}</option>)}
+              </select>
+            )}
+            {asiMode === 'feat' && !featId && (
               <input className="grow" value={feat} onChange={(e) => setFeat(e.target.value)} placeholder={t('levelUp.featPh')} aria-label={t('levelUp.asiMode.feat')} />
             )}
           </div>
+          {asiMode === 'feat' && featId && (() => {
+            const f = p.feats.find((x) => x.id === featId);
+            return f ? <details className="small"><summary>{t('create.spells.about')}</summary><SrdText text={loc(f.text)} /></details> : null;
+          })()}
+          {asiMode === 'feat' && featId && <p className="muted small">{t('levelUp.featManual')}</p>}
           {p.asiOver20.length > 0 && <p className="warn small">{t('levelUp.over20', { list: p.asiOver20.map((a) => t(`ability.${a}`)).join(', ') })}</p>}
         </fieldset>
       )}
       {p.epicBoon && <p className="hl">✦ {t('levelUp.epicBoon')}</p>}
+      {p.boons.length > 0 && (
+        <fieldset>
+          <legend>✦ {t('levelUp.epicBoonPick')}</legend>
+          <select value={boonId} onChange={(e) => setBoonId(e.target.value)} aria-label={t('levelUp.epicBoonPick')}>
+            <option value="">—</option>
+            {p.boons.map((f) => <option key={f.id} value={f.id}>{loc(f.name)}</option>)}
+          </select>
+          {boonId && (() => {
+            const f = p.boons.find((x) => x.id === boonId);
+            return f ? <details className="small"><summary>{t('create.spells.about')}</summary><SrdText text={loc(f.text)} /></details> : null;
+          })()}
+        </fieldset>
+      )}
+      {p.classChoices.length > 0 && (
+        <fieldset className="levelup-class-choices">
+          <legend>✦ {t('levelUp.classChoices')}</legend>
+          <ClassChoicesFields options={p.classChoices} picks={classPicks} onChange={setClassPicks} loc={loc} name="lu" />
+        </fieldset>
+      )}
 
       {p.gains && (
         <fieldset>

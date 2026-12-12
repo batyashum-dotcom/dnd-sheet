@@ -5,11 +5,12 @@ import { classFeaturesAt, type Srd, type SrdFeature } from '../content/srd';
 import { ABILITIES, SKILLS, type Ability, type CharacterClass, type Edition, type Localized, type Size, type Skill } from '../model/schema';
 import {
   POINT_BUY_BUDGET, POINT_BUY_COST, STANDARD_ARRAY, abilitiesComplete, abilityModifier, backgroundAbilities, backgroundOf,
-  buildCharacter, canRaise, classSkillOptions, featNoteRu, pickedSpells, spellChoices, deriveSheet, emptyScores, finalScores, fixedSkills, missingChoices,
+  buildCharacter, canRaise, creationClassChoices, missingClassPicks, classSkillOptions, featNoteRu, pickedSpells, spellChoices, deriveSheet, emptyScores, finalScores, fixedSkills, missingChoices,
   newDraft, originBonuses, originChoices, originTraitIds, pointBuySpent, speciesOf, subspeciesOf, unusedStandard,
   type AbilityMethod, type ChoiceSlot, type CreationDraft,
 } from '../rules';
 import { sheetHref } from './router';
+import { ClassChoicesFields } from './ClassChoicesFields';
 import { SpellPickGroup } from './SpellPickGroup';
 import { SrdText } from './SrdText';
 import { useSheet } from './store';
@@ -264,6 +265,7 @@ function ClassStep({ d, patch, srd, def, loc }: {
               <p className="muted small">{t('create.featuresHint')}</p>
             </>
           )}
+          <CreationClassChoices d={d} patch={patch} srd={srd} loc={loc} kind="fightingStyle" />
           {d.level >= 4 && <p className="muted small">{t('create.asiLater')}</p>}
         </div>
       )}
@@ -618,12 +620,38 @@ function SkillsStep({ d, patch, srd, loc }: { d: CreationDraft; patch: Patch; sr
       {srd && traitSlots.map((slot) => (
         <ChoicePicker key={slot.key} slot={slot} d={d} patch={patch} srd={srd} loc={loc} taken={[...fixed, ...d.classSkills]} />
       ))}
+      <CreationClassChoices d={d} patch={patch} srd={srd} loc={loc} kind="expertise" />
       <p className="muted small">{t('create.skillsHint')}</p>
     </>
   );
 }
 
 // ——— Шаг 6: заклинания ———
+
+/** Боевой стиль или компетентность при создании, по уровням класса. */
+function CreationClassChoices({ d, patch, srd, loc, kind }: { d: CreationDraft; patch: Patch; srd?: Srd; loc: (l?: Localized) => string; kind: 'fightingStyle' | 'expertise' }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as 'ru' | 'en';
+  const all = useMemo(() => creationClassChoices(d, srd, lang), [d, srd, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = all.map((g) => ({ ...g, options: g.options.filter((o) => o.kind === kind) })).filter((g) => g.options.length);
+  if (!groups.length) return null;
+  return (
+    <>
+      {groups.map((g) => {
+        // Компетентность на 6-м уровне — не из навыков, выбранных для неё раньше.
+        const elsewhere = Object.entries(d.classPicks ?? {}).filter(([l]) => Number(l) !== g.level).flatMap(([, p]) => p.expertise ?? []);
+        const options = g.options.map((o) => (o.kind === 'expertise' ? { ...o, options: o.options.filter((s) => !elsewhere.includes(s)) } : o));
+        return (
+          <div key={g.level}>
+            {groups.length > 1 && <p className="small muted">{t('create.atClassLevel', { level: g.level })}</p>}
+            <ClassChoicesFields options={options} picks={d.classPicks?.[g.level]} loc={loc} name={`cr-${kind}-${g.level}`}
+              onChange={(p) => patch((x) => ({ classPicks: { ...x.classPicks, [g.level]: { ...x.classPicks?.[g.level], ...p } } }))} />
+          </div>
+        );
+      })}
+    </>
+  );
+}
 
 function SpellsStep({ d, patch, srd, loc }: { d: CreationDraft; patch: Patch; srd?: Srd; loc: (l?: Localized) => string }) {
   const { t, i18n } = useTranslation();
@@ -661,6 +689,12 @@ function SummaryStep({ d, srd, loc, go }: { d: CreationDraft; srd?: Srd; loc: (l
   for (const key of missing.choices) {
     const slot = originChoices(d, srd).find((x) => x.key === key)!;
     warn.push({ text: `${loc(slot.label)}: ${t(`create.choose.${slot.kind}`, { count: slot.choose })}`, step: slot.kind === 'skill' ? 'skills' : 'origin' });
+  }
+  for (const g of creationClassChoices(d, srd, lang)) {
+    for (const o of g.options) {
+      const left = missingClassPicks([o], d.classPicks?.[g.level]);
+      if (left) warn.push({ text: o.kind === 'fightingStyle' ? t('levelUp.fightingStyle') : `${t('levelUp.expertise')}: ${t('create.choose.skill', { count: left })}`, step: o.kind === 'fightingStyle' ? 'class' : 'skills' });
+    }
   }
   if (missing.spells.length) {
     const picks = spellChoices(d, srd, finalScores(d, srd), lang);

@@ -1,7 +1,7 @@
 import { syncClassResources } from '../content/classResources';
 import { produce } from 'immer';
 import { CLASS_CATALOG, classDefFor, contentSource, type ClassDef, type ClassKey } from '../content/classes';
-import { classFeaturesAt, featureFromSrd, spellFromSrd, subclassFeaturesUpTo, type Srd, type SrdFeature, type SrdSpell } from '../content/srd';
+import { classFeaturesAt, featureFromSrd, spellFromSrd, subclassFeaturesUpTo, type Srd, type SrdFeat, type SrdFeature, type SrdSpell } from '../content/srd';
 import { subclassSpellIds } from '../content/subclassSpells';
 import { newId } from '../model/factory';
 import type { Ability, Character, CharacterClass, Edition, Localized } from '../model/schema';
@@ -11,6 +11,7 @@ import { averageHitDie } from './hp';
 import { spellSlots } from './spellcasting';
 import { missingSpeciesSpells, speciesSpellEntry, type SpeciesSpell } from './speciesSpells';
 import { pickedSpells, type SpellPick } from './creationSpells';
+import { applyClassPicks, classChoiceOptions, featOptions, type ClassChoiceOption, type ClassPicks } from './classChoices';
 import { classSpellsOf, levelUpSpellPicks, levelUpSwaps, type SpellSwapOption, type SwapKind } from './levelUpSpells';
 
 /** Мастер повышения уровня (§4.7.1): чистые функции предпросмотра и применения. */
@@ -23,7 +24,7 @@ export type LevelUpTarget =
 export type AsiChoice =
   | { mode: 'plus2'; ability: Ability }
   | { mode: 'plus1x2'; abilities: [Ability, Ability] }
-  | { mode: 'feat'; name: string };
+  | { mode: 'feat'; name: string; featId?: string };
 
 export interface LevelUpChoice {
   target: LevelUpTarget;
@@ -39,6 +40,10 @@ export interface LevelUpChoice {
   addProficiencies: boolean;
   /** Выбранные новые заклинания класса: ключ группы ('lvl:cantrips', 'lvl:spells') → id SRD. */
   spells?: Record<string, string[]>;
+  /** Боевой стиль и компетентность, если положены на этом уровне. */
+  classPicks?: ClassPicks;
+  /** 2024, 19-й уровень: эпический дар из SRD. */
+  epicBoonId?: string;
   /** Замена: какое заклинание из листа убрать (id записи) и какое из SRD взять. */
   swaps?: Partial<Record<SwapKind, { remove?: string; add?: string }>>;
 }
@@ -78,6 +83,12 @@ export interface LevelUpPreview {
   subclassSpells: SrdSpell[];
   /** Что можно заменить на этом уровне (известное заклинание, заговор 2024). */
   swaps: SpellSwapOption[];
+  /** Боевой стиль, компетентность. */
+  classChoices: ClassChoiceOption[];
+  /** Черты SRD вместо увеличения характеристик. */
+  feats: SrdFeat[];
+  /** Эпические дары SRD (2024, 19-й уровень). */
+  boons: SrdFeat[];
 }
 
 const pick = (l: Localized, lang: 'ru' | 'en') => l[lang] ?? l.en ?? l.ru ?? '';
@@ -235,6 +246,9 @@ export function previewLevelUp(c: Character, choice: LevelUpChoice, srd?: Srd, s
     })(),
     spellPicks: levelUpSpellPicks(c, cl, def?.key, cl.entry.edition, lvl, scores, srd, lang, subId),
     swaps: isNew ? [] : levelUpSwaps(c, cl, def?.key, cl.entry.edition, lvl, srd, lang, subId),
+    classChoices: classChoiceOptions(c, srd, cl.entry.edition, def?.key, lvl, subId),
+    feats: asi ? featOptions(srd, cl.entry.edition, def?.key, false, c) : [],
+    boons: def?.epicBoonLevel === lvl ? featOptions(srd, cl.entry.edition, def?.key, true, c) : [],
     subclassSpells: (() => {
       if (!srd || srd.edition !== cl.entry.edition || !subId) return [];
       // Уже всегда подготовленные не показываем; выбранные раньше как обычные — станут «всегда».
@@ -289,6 +303,15 @@ export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | '
           classId: dcl.id,
           level: charLevel,
         });
+      } else if (choice.asi.mode === 'feat' && choice.asi.featId && srd && p.feats.some((f) => f.id === (choice.asi as { featId: string }).featId)) {
+        const f = p.feats.find((x) => x.id === (choice.asi as { featId: string }).featId)!;
+        d.features.push({
+          id: featureId,
+          entry: { ref: { source: srd.source, id: `feat:${f.id}` }, edition: srd.edition, name: { ...f.name } },
+          origin: 'feat',
+          classId: dcl.id,
+          level: charLevel,
+        });
       } else if (choice.asi.mode === 'feat' && choice.asi.name.trim()) {
         d.features.push({
           id: featureId,
@@ -324,6 +347,15 @@ export function applyLevelUp(c: Character, choice: LevelUpChoice, lang: 'ru' | '
           d.spells.push(e);
         }
       }
+    }
+
+    // Боевой стиль и компетентность.
+    const charLevelNow = d.classes.reduce((sum, x) => sum + x.level, 0);
+    applyClassPicks(d as Character, p.classChoices, choice.classPicks, srd, dcl.entry.edition, dcl.id, charLevelNow, lang);
+    // Эпический дар (2024, 19-й уровень).
+    const boon = choice.epicBoonId && srd ? p.boons.find((f) => f.id === choice.epicBoonId) : undefined;
+    if (boon && srd) {
+      d.features.push({ id: newId(), entry: { ref: { source: srd.source, id: `feat:${boon.id}` }, edition: srd.edition, name: { ...boon.name } }, origin: 'feat', classId: dcl.id, level: charLevelNow });
     }
 
     // Замена заклинания: убрать выбранное и взять новое (подготовленность сохраняется).

@@ -498,7 +498,16 @@
     "swapSpellOut": "Remove spell",
     "swapCantripOut": "Remove cantrip",
     "swapIn": "Replace with",
-    "swapNone": "— no change —"
+    "swapNone": "— no change —",
+    "classChoices": "Class choices",
+    "fightingStyle": "Fighting Style",
+    "noStyles": "All styles already taken.",
+    "expertise": "Expertise",
+    "expertiseHint": "Double proficiency bonus in skills you are proficient in.",
+    "noExpertise": "No eligible proficient skills — mark them in the skills editor.",
+    "customFeat": "Other feat (enter name)…",
+    "featManual": "Add the feat's choices and bonuses (ability, skills) in the editor.",
+    "epicBoonPick": "Epic Boon"
   },
   "origin": {
     "class": "Class",
@@ -744,7 +753,7 @@
     "duplicateSkill": "Greyed-out skills already come from your origin — pick others instead.",
     "customClassSkills": "A custom class has no skill list — mark skills in the editor later.",
     "noClassYet": "Choose a class first.",
-    "skillsHint": "Expertise and other special proficiencies are set in the editor.",
+    "skillsHint": "Expertise from other sources (feats, subclass features) and other special proficiencies are set in the editor.",
     "notFinished": "Not everything is chosen:",
     "fix": "Fix",
     "canFinishAnyway": "You can still create the character and fill in the rest in the editor.",
@@ -779,7 +788,8 @@
       "leftSpells_other": "{{count}} spells left to choose",
       "exact": "level {{level}} spell",
       "arcanumHint": "Once per long rest without a slot; doesn't count as a known spell."
-    }
+    },
+    "atClassLevel": "At class level {{level}}"
   },
   "part": {
     "how": "tap to see how it is calculated",
