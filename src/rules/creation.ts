@@ -1,4 +1,5 @@
 import { produce } from 'immer';
+import { addStartEquipment, type StartEquipPicks } from './startEquipment';
 import { CLASS_CATALOG, type ClassKey } from '../content/classes';
 import { originRef, spellFromSrd, type OriginChoice, type Srd, type SrdSpecies, type SrdSubspecies, type SrdBackground } from '../content/srd';
 import { createCharacter, newId } from '../model/factory';
@@ -54,6 +55,8 @@ export interface CreationDraft {
   choices: Record<string, string[]>;
   /** Заклинания: ключ из spellChoices → id заклинаний SRD (и ':list' → выбранный список). */
   spells?: Record<string, string[]>;
+  /** Стартовое снаряжение класса и предыстории; нет — не добавляется. */
+  equipment?: StartEquipPicks;
 }
 
 export function newDraft(edition: Edition, method: AbilityMethod = 'standard'): CreationDraft {
@@ -61,6 +64,7 @@ export function newDraft(edition: Edition, method: AbilityMethod = 'standard'): 
     edition, name: '', level: 1, skipFeatures: [], method,
     scores: emptyScores(method),
     bgBonus: { mode: 'twoOne' }, speciesBonusPicks: [], classSkills: [], choices: {}, spells: {},
+    equipment: {},
   };
 }
 
@@ -375,6 +379,9 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
         x.spells.push(e);
       });
     }
+
+    // Стартовое снаряжение класса и предыстории.
+    if (d.equipment) addStartEquipment(x as Character, sameEdition, d.equipment, d.cls?.kind === 'catalog' ? d.cls.key : undefined, d.backgroundId, lang);
 
     // Опыт — порог стартового уровня, чтобы счётчик опыта не предлагал «повысить» сразу.
     if (d.level > 1) x.info.xp = XP_THRESHOLDS[d.level - 1] ?? 0;

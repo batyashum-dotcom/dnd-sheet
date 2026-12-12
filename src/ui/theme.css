@@ -489,3 +489,8 @@ summary .entry-note { margin-left: 1.2em; }
 .sheet.play .hp-controls button { flex: 1; }
 .sheet.play .pip { min-width: 40px; min-height: 40px; width: 40px; height: 40px; }
 .sheet.play .free-uses .pip { min-width: 32px; min-height: 32px; width: 32px; height: 32px; }
+
+/* Стартовое снаряжение: группы вариантов с разделителями. */
+.start-group { padding: 6px 0; border-bottom: 1px dashed color-mix(in srgb, var(--gold) 40%, transparent); }
+.start-group:last-child { border-bottom: 0; }
+.start-picks { margin: 4px 0 2px 26px; gap: 6px; }

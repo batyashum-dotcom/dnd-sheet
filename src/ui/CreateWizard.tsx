@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CLASS_CATALOG, type ClassDef, type ClassKey } from '../content/classes';
-import { classFeaturesAt, type Srd, type SrdFeature } from '../content/srd';
+import { classFeaturesAt, type Srd, type SrdFeature, type StartGroup, type StartOption } from '../content/srd';
 import { ABILITIES, SKILLS, type Ability, type CharacterClass, type Edition, type Localized, type Size, type Skill } from '../model/schema';
 import {
   POINT_BUY_BUDGET, POINT_BUY_COST, STANDARD_ARRAY, abilitiesComplete, abilityModifier, backgroundAbilities, backgroundOf,
   buildCharacter, canRaise, creationClassChoices, missingClassPicks, classSkillOptions, featNoteRu, pickedSpells, spellChoices, deriveSheet, emptyScores, finalScores, fixedSkills, missingChoices,
-  newDraft, originBonuses, originChoices, originTraitIds, pointBuySpent, speciesOf, subspeciesOf, unusedStandard,
-  type AbilityMethod, type ChoiceSlot, type CreationDraft,
+  newDraft, categoryName, currentPicks, missingStartPicks, startGroups, originBonuses, originChoices, originTraitIds, pointBuySpent, speciesOf, subspeciesOf, unusedStandard,
+  type AbilityMethod, type ChoiceSlot, type CreationDraft, type GroupPicks, type StartEquipPicks,
 } from '../rules';
 import { sheetHref } from './router';
 import { ClassChoicesFields } from './ClassChoicesFields';
@@ -20,7 +20,7 @@ import { useSrd } from './useSrd';
  * Мастер создания персонажа: шесть шагов, любой можно пропустить.
  * Черновик живёт в sessionStorage — перезагрузка страницы его не теряет.
  */
-const STEPS = ['start', 'class', 'origin', 'abilities', 'skills', 'spells', 'summary'] as const;
+const STEPS = ['start', 'class', 'origin', 'abilities', 'skills', 'spells', 'equipment', 'summary'] as const;
 type Step = (typeof STEPS)[number];
 const DRAFT_KEY = 'sheet.createDraft';
 const HIT_DICE = [6, 8, 10, 12] as const;
@@ -85,6 +85,13 @@ export function CreateWizard() {
     abilities: abilitiesComplete(d),
     skills: missing.classSkills === 0 && missing.choices.filter((k) => originChoices(d, srd).find((x) => x.key === k)?.kind === 'skill').length === 0,
     spells: missing.spells.length === 0,
+    equipment: (() => {
+      if (!d.equipment) return true;
+      const key = d.cls?.kind === 'catalog' ? d.cls.key : undefined;
+      const p = currentPicks(d.equipment, key, d.backgroundId);
+      return (p.classGold === undefined ? missingStartPicks(startGroups(srd, 'classes', key), p.cls) : 0)
+        + missingStartPicks(startGroups(srd, 'backgrounds', d.backgroundId), p.bg) === 0;
+    })(),
     summary: false,
   };
 
@@ -116,6 +123,7 @@ export function CreateWizard() {
         {step === 'abilities' && <AbilitiesStep d={d} patch={patch} srd={srd} def={def} />}
         {step === 'skills' && <SkillsStep d={d} patch={patch} srd={srd} loc={loc} />}
         {step === 'spells' && <SpellsStep d={d} patch={patch} srd={srd} loc={loc} />}
+        {step === 'equipment' && <EquipmentStep d={d} patch={patch} srd={srd} loc={loc} />}
         {step === 'summary' && <SummaryStep d={d} srd={srd} loc={loc} go={go} />}
       </section>
 
@@ -704,7 +712,16 @@ function SummaryStep({ d, srd, loc, go }: { d: CreationDraft; srd?: Srd; loc: (l
       warn.push({ text: `${loc(p.label)}: ${p.listChoice && !p.lists.length ? t('create.spells.pickList') : t(p.cantrips ? 'create.spells.leftCantrips' : 'create.spells.leftSpells', { count: left })}`, step: 'spells' });
     }
   }
+  if (d.equipment) {
+    const key = d.cls?.kind === 'catalog' ? d.cls.key : undefined;
+    const p = currentPicks(d.equipment, key, d.backgroundId);
+    const left = (p.classGold === undefined ? missingStartPicks(startGroups(srd, 'classes', key), p.cls) : 0)
+      + missingStartPicks(startGroups(srd, 'backgrounds', d.backgroundId), p.bg);
+    if (left) warn.push({ text: t('create.equip.left', { count: left }), step: 'equipment' });
+  }
   const skills = (SKILLS as readonly Skill[]).filter((k) => c.proficiencies.skills[k]);
+  const cur = c.currency;
+  const coins = (['pp', 'gp', 'ep', 'sp', 'cp'] as const).filter((k) => cur[k]).map((k) => `${cur[k]} ${t(`coin.${k}`)}`).join(' ');
   const line = (label: string, value: ReactNode) => <li>{label} <span className="stat">{value}</span></li>;
 
   return (
@@ -747,9 +764,114 @@ function SummaryStep({ d, srd, loc, go }: { d: CreationDraft; srd?: Srd; loc: (l
           </>
         )}
         {c.spells.length > 0 && <p className="small">✦ {c.spells.map((x) => loc(x.entry.name)).join(', ')}</p>}
+        {(c.inventory.length > 0 || coins) && (
+          <>
+            <h3>{t('create.step.equipment')}</h3>
+            <p className="small">{[...c.inventory.map((x) => `${x.quantity > 1 ? `${x.quantity} × ` : ''}${loc(x.entry.name)}`), coins].filter(Boolean).join(' · ')}</p>
+          </>
+        )}
       </div>
       <p className="muted small">{t('create.afterHint')}</p>
     </>
   );
 }
 
+
+function EquipmentStep({ d, patch, srd, loc }: { d: CreationDraft; patch: Patch; srd?: Srd; loc: (l?: Localized) => string }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as 'ru' | 'en';
+  const key = d.cls?.kind === 'catalog' ? d.cls.key : undefined;
+  const clsGroups = startGroups(srd, 'classes', key);
+  const bgGroups = startGroups(srd, 'backgrounds', d.backgroundId);
+  const on = d.equipment !== undefined;
+  const p = currentPicks(d.equipment ?? {}, key, d.backgroundId);
+  const set = (x: Partial<StartEquipPicks>) => patch({ equipment: { ...p, ...x } });
+  const itemName = (id: string) => loc(srd?.byId.items.get(id)?.name) || id;
+  const clsName = key ? loc(CLASS_CATALOG[d.edition].find((x) => x.key === key)?.name) : '';
+  const bgName = loc(srd?.origins.backgrounds.find((b) => b.id === d.backgroundId)?.name);
+
+  if (!srd || (!clsGroups.length && !bgGroups.length)) return <p className="muted">{t('create.equip.none')}</p>;
+
+  return (
+    <>
+      <div className="row wrap">
+        <label className="radio-line"><input type="radio" checked={on} onChange={() => patch({ equipment: {} })} /> {t('create.equip.take')}</label>
+        <label className="radio-line"><input type="radio" checked={!on} onChange={() => patch({ equipment: undefined })} /> {t('create.equip.skip')}</label>
+      </div>
+      {on && clsGroups.length > 0 && (
+        <fieldset>
+          <legend>{t('create.equip.fromClass', { name: clsName })}</legend>
+          {d.edition === '2014' && (
+            <div className="row wrap">
+              <label className="radio-line"><input type="radio" checked={p.classGold === undefined} onChange={() => { const { classGold: _g, ...rest } = p; patch({ equipment: rest }); }} /> {t('create.equip.kit')}</label>
+              <label className="radio-line"><input type="radio" checked={p.classGold !== undefined} onChange={() => set({ classGold: 0 })} /> {t('create.equip.goldInstead')}</label>
+              {p.classGold !== undefined && (
+                <input className="short" inputMode="numeric" value={p.classGold || ''} placeholder="0" aria-label={t('create.equip.goldAmount')}
+                  onChange={(e) => set({ classGold: Math.max(0, parseInt(e.target.value, 10) || 0) })} />
+              )}
+              {p.classGold !== undefined && <span className="muted small">{t('create.equip.goldHint')}</span>}
+            </div>
+          )}
+          {p.classGold === undefined && (
+            <StartGroups groups={clsGroups} picks={p.cls ?? {}} onChange={(cls) => set({ cls })} itemName={itemName} lang={lang} name="cls" />
+          )}
+        </fieldset>
+      )}
+      {on && bgGroups.length > 0 && (
+        <fieldset>
+          <legend>{t('create.equip.fromBackground', { name: bgName })}</legend>
+          <StartGroups groups={bgGroups} picks={p.bg ?? {}} onChange={(bg) => set({ bg })} itemName={itemName} lang={lang} name="bg" />
+        </fieldset>
+      )}
+      <p className="muted small">{t('create.equip.hint')}</p>
+    </>
+  );
+}
+
+/** Группы набора: варианты (радио) и выбор предметов из категорий. */
+function StartGroups({ groups, picks, onChange, itemName, lang, name }: {
+  groups: StartGroup[]; picks: GroupPicks; onChange: (p: GroupPicks) => void;
+  itemName: (id: string) => string; lang: 'ru' | 'en'; name: string;
+}) {
+  const { t } = useTranslation();
+  const label = (o: StartOption) => [
+    ...o.items.map((e) => ('cat' in e
+      ? `${e.choose > 1 ? `${e.choose} × ` : ''}${categoryName(e.cat, lang)}`
+      : `${e.n > 1 ? `${e.n} × ` : ''}${itemName(e.id)}`)),
+    ...(o.gp ? [`${o.gp} ${t('coin.gp')}`] : []),
+  ].join(', ');
+  return (
+    <div className="start-groups">
+      {groups.map((g, gi) => {
+        const p = picks[gi] ?? { opt: 0 };
+        const o = g.options[p.opt] ?? g.options[0]!;
+        const setPick = (ei: number, n: number, id: string) => {
+          const cur = [...(p.picks?.[ei] ?? [])];
+          cur[n] = id;
+          onChange({ ...picks, [gi]: { ...p, picks: { ...p.picks, [ei]: cur.filter(Boolean) } } });
+        };
+        return (
+          <div key={gi} className="start-group">
+            {g.options.length > 1 ? g.options.map((x, oi) => (
+              <label key={oi} className="radio-line">
+                <input type="radio" name={`${name}-${gi}`} checked={p.opt === oi} onChange={() => onChange({ ...picks, [gi]: { opt: oi } })} />
+                {' '}{label(x) || '—'}
+              </label>
+            )) : <p className="small">{label(o)}</p>}
+            {o.items.map((e, ei) => ('cat' in e) && (
+              <div key={ei} className="row wrap start-picks">
+                {Array.from({ length: e.choose }, (_, n) => (
+                  <select key={n} value={p.picks?.[ei]?.[n] ?? ''} aria-label={categoryName(e.cat, lang)}
+                    onChange={(ev) => setPick(ei, n, ev.target.value)}>
+                    <option value="">{t('create.equip.pick', { what: categoryName(e.cat, lang) })}</option>
+                    {[...e.of].sort((a, b) => itemName(a).localeCompare(itemName(b))).map((id) => <option key={id} value={id}>{itemName(id)}</option>)}
+                  </select>
+                ))}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

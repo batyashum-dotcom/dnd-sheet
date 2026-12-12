@@ -50,8 +50,14 @@ interface RawOriginsRu {
   backgrounds: Record<string, { name: string; feature?: string }>; feats: Record<string, string>;
   languages: Record<string, string>; profNames: Record<string, string>;
 }
+/** Стартовое снаряжение: в каждой группе выбирается один вариант. */
+export type StartEntry = { id: string; n: number } | { cat: string; of: string[]; choose: number };
+export interface StartOption { items: StartEntry[]; gp?: number }
+export interface StartGroup { options: StartOption[] }
+export interface StartEquip { classes: Record<string, StartGroup[]>; backgrounds: Record<string, StartGroup[]> }
 export interface RawSrd {
   edition: Edition; source: string; origins: RawOrigins;
+  startEquip?: StartEquip;
   subclasses: { id: string; name: string; cls: ClassKey }[];
   features: RawFeature[]; spells: RawSpell[]; items: RawItem[];
   damageTypes: Record<string, string>; schools: Record<string, string>; mastery: Record<string, string>;
@@ -101,6 +107,8 @@ export interface Srd {
   conditions: Record<string, { name: Localized; text: Localized }>;
   /** Расы/виды, подрасы, предыстории, черты (feats) — для мастера создания. */
   origins: SrdOrigins;
+  /** Стартовое снаряжение классов и предысторий. */
+  startEquip: StartEquip;
   byId: { features: Map<string, SrdFeature>; spells: Map<string, SrdSpell>; items: Map<string, SrdItem> };
 }
 
@@ -149,6 +157,7 @@ export function buildSrd(raw: RawSrd, ru: RawSrdRu): Srd {
     edition: raw.edition,
     source: raw.edition === '2014' ? 'srd51' : 'srd52',
     origins,
+    startEquip: raw.startEquip ?? { classes: {}, backgrounds: {} },
     subclasses: raw.subclasses.map((s) => ({ ...s, name: L(s.name, ru.subclasses[s.id]?.name) })),
     features, spells, items,
     damageTypes: dict(raw.damageTypes, ru.damageTypes),

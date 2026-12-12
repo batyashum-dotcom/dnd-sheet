@@ -124,7 +124,11 @@ function items(ed: Ed) {
   const out: Json[] = [];
   for (const e of read(ed, 'en', 'Equipment')) {
     const kind = itemKindOf(ed, e);
-    const base = { id: e.index, name: e.name, kind, weight: e.weight ?? 0, ...(gp(e.cost) !== undefined ? { costGp: gp(e.cost) } : {}) };
+    // Боеприпасы продаются связкой (20 стрел, 50 игл): вес и цена — за штуку.
+    const per = e.quantity > 1 ? e.quantity : 1;
+    const round = (v: number) => Math.round((v / per) * 1000) / 1000;
+    const cost = gp(e.cost);
+    const base = { id: e.index, name: e.name, kind, weight: round(e.weight ?? 0), ...(cost !== undefined ? { costGp: round(cost) } : {}) };
     const desc = text(e.desc ?? e.description);
     if (kind === 'armor') {
       const category = armorCategory(ed, e);
@@ -296,6 +300,61 @@ function origins(ed: Ed, spellIds: Set<string>) {
   return { species, subspecies, traits, backgrounds, feats, languages, classSkills, profNames };
 }
 
+// ——— Стартовое снаряжение ———
+
+/**
+ * Наборы классов и предысторий: группы, в каждой выбирается один вариант.
+ * Вариант — предметы (id × n), выбор из категории (of — id предметов, choose — сколько) и золото.
+ * Предметы, которых нет в справочнике, отбрасываются (с предупреждением).
+ */
+function startEquipment(ed: Ed, itemIds: Set<string>) {
+  const cats = new Map<string, string[]>(read(ed, 'en', 'Equipment-Categories').map((c) => [c.index, c.equipment.map((e: Json) => e.index).filter((id: string) => itemIds.has(id))]));
+  const miss = new Set<string>();
+  const ref = (index: string, n: number): Json => {
+    if (cats.has(index) && !itemIds.has(index)) return { cat: index, of: cats.get(index), choose: n };
+    if (!itemIds.has(index)) { miss.add(index); return undefined; }
+    return { id: index, n };
+  };
+  const option = (o: Json): Json => {
+    const out: Json = { items: [] as Json[], gp: 0 };
+    const add = (x: Json) => {
+      if (x.option_type === 'counted_reference') { const r = ref(x.of.index, x.count); if (r) out.items.push(r); }
+      else if (x.option_type === 'money') out.gp += x.unit === 'gp' ? x.count : x.unit === 'sp' ? x.count / 10 : x.count / 100;
+      else if (x.option_type === 'choice') {
+        const c = x.choice;
+        // Выбор из категории или из нескольких категорий («инструменты ремесленника или музыкальный инструмент»).
+        const catsOf = (f: Json): string[] => f.option_set_type === 'equipment_category' ? [f.equipment_category.index]
+          : f.option_set_type === 'options_array' && f.options.every((y: Json) => y.option_type === 'choice')
+            ? f.options.flatMap((y: Json) => catsOf(y.choice.from)) : (() => { throw new Error(`Снаряжение: вложенный выбор ${c.desc}`); })();
+        const list = catsOf(c.from);
+        out.items.push({ cat: list.join('|'), of: list.flatMap((i) => cats.get(i) ?? []), choose: c.choose });
+      } else if (x.option_type === 'multiple') x.items.forEach(add);
+      else throw new Error(`Снаряжение: ${x.option_type}`);
+    };
+    add(o);
+    if (!out.gp) delete out.gp;
+    return out;
+  };
+  const groups = (fixed: Json[] = [], opts: Json[] = []): Json[] => {
+    const g: Json[] = [];
+    const fx = fixed.map((f) => ref(f.equipment.index, f.quantity)).filter(Boolean);
+    if (fx.length) g.push({ options: [{ items: fx }] });
+    for (const o of opts) {
+      if (o.from.option_set_type === 'equipment_category') {
+        const i = o.from.equipment_category.index;
+        g.push({ options: [{ items: [{ cat: i, of: cats.get(i) ?? [], choose: o.choose }] }] });
+      } else g.push({ options: o.from.options.map(option) });
+    }
+    return g;
+  };
+  const classes = Object.fromEntries(read(ed, 'en', 'Classes').map((c) => [c.index, groups(c.starting_equipment, c.starting_equipment_options)]));
+  const backgrounds = Object.fromEntries(read(ed, 'en', 'Backgrounds').map((b) => [b.index, groups(b.starting_equipment, b.starting_equipment_options ?? b.equipment_options)]));
+  // 2014, Прислужник: «кошель с 15 зм» — в данных 5e-bits только сам кошель.
+  if (ed === '2014' && backgrounds.acolyte) backgrounds.acolyte.push({ options: [{ items: [], gp: 15 }] });
+  if (miss.size) console.warn(`${ed}: нет в справочнике предметов снаряжения: ${[...miss].join(', ')}`);
+  return { classes, backgrounds };
+}
+
 // ——— Русский слой ———
 
 const CAST_TIME_RU: [RegExp, string][] = [
@@ -410,7 +469,8 @@ for (const ed of ['2014', '2024'] as const) {
   const sp = spells(ed);
   const core = { subclasses: subclasses(ed), features: features(ed), spells: sp, items: items(ed), origins: origins(ed, new Set(sp.map((s) => s.id))) };
   const conditions = Object.fromEntries(read(ed, 'en', 'Conditions').map((x) => [x.index, { name: x.name, text: text(x.desc ?? x.description) }]));
-  const data = { edition: ed, source, ...core, conditions, damageTypes: Object.fromEntries(read(ed, 'en', 'Damage-Types').map((d) => [d.index, d.name.toLowerCase()])), schools: Object.fromEntries(read(ed, 'en', 'Magic-Schools').map((d) => [d.index, d.name])), mastery: Object.fromEntries(read(ed, 'en', 'Weapon-Mastery-Properties').map((d) => [d.index, d.name])) };
+  const startEquip = startEquipment(ed, new Set(core.items.map((i: Json) => i.id)));
+  const data = { edition: ed, source, ...core, startEquip, conditions, damageTypes: Object.fromEntries(read(ed, 'en', 'Damage-Types').map((d) => [d.index, d.name.toLowerCase()])), schools: Object.fromEntries(read(ed, 'en', 'Magic-Schools').map((d) => [d.index, d.name])), mastery: Object.fromEntries(read(ed, 'en', 'Weapon-Mastery-Properties').map((d) => [d.index, d.name])) };
   writeFileSync(join(OUT, `${ed}.json`), JSON.stringify(data));
   const ru = ruLayer(ed, core);
   writeFileSync(join(OUT, `${ed}.ru.json`), JSON.stringify(ru));

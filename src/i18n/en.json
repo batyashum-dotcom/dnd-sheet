@@ -682,7 +682,8 @@
       "abilities": "Abilities",
       "skills": "Skills",
       "summary": "Summary",
-      "spells": "Spells"
+      "spells": "Spells",
+      "equipment": "Equipment"
     },
     "back": "Back",
     "next": "Next",
@@ -795,7 +796,22 @@
       "exact": "level {{level}} spell",
       "arcanumHint": "Once per long rest without a slot; doesn't count as a known spell."
     },
-    "atClassLevel": "At class level {{level}}"
+    "atClassLevel": "At class level {{level}}",
+    "equip": {
+      "none": "No SRD kits for this class and background — add equipment in the sheet inventory.",
+      "take": "Starting equipment",
+      "skip": "Add nothing",
+      "fromClass": "Class: {{name}}",
+      "fromBackground": "Background: {{name}}",
+      "kit": "Kit",
+      "goldInstead": "Gold instead",
+      "goldAmount": "Gold amount",
+      "goldHint": "Roll your class's starting wealth and enter the total in gp.",
+      "pick": "— {{what}} —",
+      "hint": "Armor, shield and weapons start equipped; the rest is carried. Equipment packs are added as one item.",
+      "left_one": "Equipment: {{count}} item not chosen",
+      "left_other": "Equipment: {{count}} items not chosen"
+    }
   },
   "part": {
     "how": "tap to see how it is calculated",
