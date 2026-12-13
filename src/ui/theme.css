@@ -494,3 +494,6 @@ summary .entry-note { margin-left: 1.2em; }
 .start-group { padding: 6px 0; border-bottom: 1px dashed color-mix(in srgb, var(--gold) 40%, transparent); }
 .start-group:last-child { border-bottom: 0; }
 .start-picks { margin: 4px 0 2px 26px; gap: 6px; }
+
+/* Пометка дополнительного источника (Tome of Heroes, Open5e Originals) на карточке выбора. */
+.src-tag { display: inline-block; margin-top: 2px; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--gold) 60%, transparent); border-radius: 999px; font-size: 0.75em; color: var(--muted, inherit); }

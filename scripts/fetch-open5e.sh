@@ -14,10 +14,11 @@ fetch() { # путь/документ имя
 }
 
 rm -rf "$OUT"; mkdir -p "$OUT"
-for n in Document CharacterClass ClassFeature ClassFeatureItem; do
+for n in Document CharacterClass ClassFeature ClassFeatureItem Background BackgroundBenefit Species SpeciesTrait; do
   fetch kobold-press/toh "$n"
   fetch open5e/open5e "$n"
 done
+for n in Feat FeatBenefit; do fetch kobold-press/toh "$n"; done
 curl -sSf -o "$OUT/License.json" "$BASE/License.json"
 echo "$REPO@$SHA" > "$OUT/SOURCE"
 du -sh "$OUT"; find "$OUT" -name '*.json' | wc -l

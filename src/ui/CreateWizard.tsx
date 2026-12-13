@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CLASS_CATALOG, type ClassDef, type ClassKey } from '../content/classes';
-import { classFeaturesAt, type Srd, type SrdFeature, type StartGroup, type StartOption } from '../content/srd';
+import { classFeaturesAt, EXTRA_SOURCES, originsFor, type Srd, type SrdFeature, type StartGroup, type StartOption } from '../content/srd';
 import { ABILITIES, SKILLS, type Ability, type CharacterClass, type Edition, type Localized, type Size, type Skill } from '../model/schema';
 import {
   POINT_BUY_BUDGET, POINT_BUY_COST, STANDARD_ARRAY, abilitiesComplete, abilityModifier, backgroundAbilities, backgroundOf,
   buildCharacter, canRaise, creationClassChoices, missingClassPicks, classSkillOptions, featNoteRu, pickedSpells, spellChoices, deriveSheet, emptyScores, finalScores, fixedSkills, missingChoices,
-  newDraft, categoryName, currentPicks, missingStartPicks, startGroups, originBonuses, originChoices, originTraitIds, pointBuySpent, speciesOf, subspeciesOf, unusedStandard,
+  newDraft, speciesBonusChoice, categoryName, currentPicks, missingStartPicks, startGroups, originBonuses, originChoices, originTraitIds, pointBuySpent, speciesOf, subspeciesOf, unusedStandard,
   type AbilityMethod, type ChoiceSlot, type CreationDraft, type GroupPicks, type StartEquipPicks,
 } from '../rules';
 import { sheetHref } from './router';
@@ -14,6 +14,7 @@ import { ClassChoicesFields } from './ClassChoicesFields';
 import { SpellPickGroup } from './SpellPickGroup';
 import { SrdText } from './SrdText';
 import { SubclassSelect } from './SubclassSelect';
+import { useSettings } from './settings';
 import { useSheet } from './store';
 import { useSrd } from './useSrd';
 
@@ -285,8 +286,10 @@ function OriginStep({ d, patch, srd, loc }: {
   d: CreationDraft; patch: Patch; srd?: Srd; loc: (l?: Localized) => string;
 }) {
   const { t, i18n } = useTranslation();
+  const extra = useSettings((x) => x.extraSources);
   if (!srd) return <p className="muted">{t('srd.loading')}</p>;
-  const o = srd.origins;
+  // Списки — без дополнительных источников, если они выключены; выбранное остаётся.
+  const o = originsFor(srd.origins, extra);
   const sp = speciesOf(d, srd);
   const sub = subspeciesOf(d, srd);
   const subs = sp ? o.subspecies.filter((s) => s.parent === sp.id) : [];
@@ -307,6 +310,7 @@ function OriginStep({ d, patch, srd, loc }: {
                 onChange={() => patch({ speciesId: s.id, subspeciesId: undefined, customSpecies: undefined, size: undefined, speciesBonusPicks: [], choices: {} })} />
               <strong>{loc(s.name)}</strong>
               <span className="muted small">{t('speed.walk')} {s.speed} · {s.sizes.map((z) => t(`size.${z}`)).join('/')}</span>
+              {s.src && <span className="src-tag">{EXTRA_SOURCES[s.src].name}</span>}
             </label>
           ))}
           <label className={`choice-card${!d.speciesId && d.customSpecies !== undefined ? ' selected' : ''}`}>
@@ -331,11 +335,19 @@ function OriginStep({ d, patch, srd, loc }: {
         {sp && subs.length > 0 && (
           <label className="field">
             <span>{t(d.edition === '2014' ? 'create.subrace' : 'create.subspecies')}</span>
-            <select value={d.subspeciesId ?? ''} onChange={(e) => patch({ subspeciesId: e.target.value || undefined, choices: {} })}>
+            <select value={d.subspeciesId ?? ''} onChange={(e) => patch({ subspeciesId: e.target.value || undefined, choices: {}, speciesBonusPicks: [] })}>
               <option value="">—</option>
-              {subs.map((s) => <option key={s.id} value={s.id}>{loc(s.name)}</option>)}
+              {subs.map((s) => <option key={s.id} value={s.id}>{loc(s.name)}{s.src && !sp.src ? ` · ${EXTRA_SOURCES[s.src].name}` : ''}</option>)}
             </select>
           </label>
+        )}
+        {(sp?.src || sub?.src) && (
+          <>
+            {sp?.text && loc(sp.text) && <details><summary className="small">{loc(sp.name)}</summary><SrdText text={loc(sp.text)} /></details>}
+            {sub?.src && sub.text && loc(sub.text) && <details><summary className="small">{loc(sub.name)}</summary><SrdText text={loc(sub.text)} /></details>}
+            <p className="muted small">{EXTRA_SOURCES[(sub?.src ?? sp?.src)!].name} · {EXTRA_SOURCES[(sub?.src ?? sp?.src)!].publisher} · OGL 1.0a</p>
+            {sp?.src && sp.sizes.length > 1 && <p className="muted small">{t('create.extraSpeciesHint')}</p>}
+          </>
         )}
         {sp && sp.sizes.length > 1 && (
           <label className="field short"><span>{t('edit.size')}</span>
@@ -374,6 +386,7 @@ function OriginStep({ d, patch, srd, loc }: {
                 onChange={() => patch({ backgroundId: b.id, customBackground: undefined, bgBonus: { mode: 'twoOne' } })} />
               <strong>{loc(b.name)}</strong>
               <span className="muted small">{b.skills.map((s) => t(`skill.${s}`)).join(', ')}</span>
+              {b.src && <span className="src-tag">{EXTRA_SOURCES[b.src].name}</span>}
             </label>
           ))}
           <label className={`choice-card${!d.backgroundId && d.customBackground !== undefined ? ' selected' : ''}`}>
@@ -402,6 +415,10 @@ function OriginStep({ d, patch, srd, loc }: {
             {bg.feature && (
               <details><summary>{loc(bg.feature.name)}</summary><SrdText text={loc(bg.feature.text)} /></details>
             )}
+            {bg.text && loc(bg.text) && (
+              <details><summary>{t('create.description')}</summary><SrdText text={loc(bg.text)} /></details>
+            )}
+            {bg.src && <p className="muted small">{EXTRA_SOURCES[bg.src].name} · {EXTRA_SOURCES[bg.src].publisher} · OGL 1.0a</p>}
           </div>
         )}
       </fieldset>
@@ -460,6 +477,7 @@ function AbilitiesStep({ d, patch, srd, def }: { d: CreationDraft; patch: Patch;
   const spent = pointBuySpent(d.scores);
   const left = unusedStandard(d.scores);
   const sp = speciesOf(d, srd);
+  const bc = speciesBonusChoice(d, srd);
   const important = new Set<Ability>([...(def?.multiclassReq.flat() ?? []), ...(def?.spellcasting ? [def.spellcasting.ability] : [])]);
   const setMethod = (m: AbilityMethod) => patch({ method: m, scores: emptyScores(m) });
   const setScore = (a: Ability, v: number | null | ((old: number | null) => number)) =>
@@ -526,15 +544,15 @@ function AbilitiesStep({ d, patch, srd, def }: { d: CreationDraft; patch: Patch;
         <div className="summary">
           <h3>{t('create.speciesBonus')}</h3>
           <p className="small">{bonuses.filter((b) => b.source === 'species').map((b) => `${t(`abbr.${b.ability}`)} ${sign(b.value)}`).join(', ') || '—'}</p>
-          {sp.bonusChoice && (
+          {bc && (
             <div className="choice-group">
-              <p className="small">{t('create.pickAbilities', { count: sp.bonusChoice.choose, amount: sp.bonusChoice.amount })} <span className="muted">({d.speciesBonusPicks.length}/{sp.bonusChoice.choose})</span></p>
+              <p className="small">{t('create.pickAbilities', { count: bc.choose, amount: bc.amount })} <span className="muted">({d.speciesBonusPicks.length}/{bc.choose})</span></p>
               <div className="chips">
-                {sp.bonusChoice.from.map((a) => {
+                {bc.from.map((a) => {
                   const on = d.speciesBonusPicks.includes(a);
                   return (
                     <label key={a} className={`chip${on ? ' on' : ''}`}>
-                      <input type="checkbox" checked={on} disabled={!on && d.speciesBonusPicks.length >= sp.bonusChoice!.choose}
+                      <input type="checkbox" checked={on} disabled={!on && d.speciesBonusPicks.length >= bc.choose}
                         onChange={(e) => { const on = e.target.checked; patch((x) => ({ speciesBonusPicks: toggle(x.speciesBonusPicks, a, on) })); }} />
                       {t(`ability.${a}`)}
                     </label>

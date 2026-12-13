@@ -32,18 +32,23 @@ type Ab = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
 export interface OriginChoice { kind: 'skill' | 'tool' | 'language' | 'feat'; choose: number; from?: string[] }
 interface RawTrait { name: string; text: string; skills?: string[]; tools?: string[]; weapons?: string[]; choice?: OriginChoice; speed?: number; spell?: string }
 interface RawSpecies {
-  id: string; name: string; speed: number; sizes: string[];
+  id: string; name: string; speed: number; sizes: string[]; src?: ExtraSource; text?: string;
   bonuses?: Partial<Record<Ab, number>>; bonusChoice?: { choose: number; amount: number; from: Ab[] };
   languages: string[]; languageChoice?: number; traits: string[]; subs: string[];
 }
-interface RawSubspecies { id: string; name: string; parent: string; text?: string; bonuses?: Partial<Record<Ab, number>>; traits: { id: string; level: number }[] }
+interface RawSubspecies {
+  id: string; name: string; parent: string; text?: string; src?: ExtraSource;
+  bonuses?: Partial<Record<Ab, number>>; bonusChoice?: { choose: number; amount: number; from: Ab[] }; traits: { id: string; level: number }[];
+}
 interface RawBackground {
   id: string; name: string; skills: string[]; tools: string[]; toolChoice?: OriginChoice; languageChoice?: number;
   abilities?: Ab[]; feat?: string; featNote?: string; feature?: { name: string; text: string };
+  /** Дополнительные источники: выбор навыка, постоянные языки, описание (с инструментами и снаряжением текстом). */
+  src?: ExtraSource; skillChoice?: OriginChoice; languages?: string[]; text?: string;
 }
 export interface RawOrigins {
   species: RawSpecies[]; subspecies: RawSubspecies[]; traits: Record<string, RawTrait>;
-  backgrounds: RawBackground[]; feats: { id: string; name: string; text: string; type?: string }[];
+  backgrounds: RawBackground[]; feats: { id: string; name: string; text: string; type?: string; src?: ExtraSource }[];
   languages: Record<string, string>; classSkills: Record<string, { choose: number; from: string[] }>;
   profNames: Record<string, string>;
 }
@@ -85,10 +90,10 @@ export interface SrdSpell extends Omit<RawSpell, 'name' | 'text' | 'time' | 'ran
 }
 export interface SrdItem extends Omit<RawItem, 'name' | 'text'> { name: Localized; text?: Localized }
 export interface SrdTrait extends Omit<RawTrait, 'name' | 'text'> { id: string; name: Localized; text: Localized }
-export interface SrdSpecies extends Omit<RawSpecies, 'name'> { name: Localized }
+export interface SrdSpecies extends Omit<RawSpecies, 'name' | 'text'> { name: Localized; text?: Localized }
 export interface SrdSubspecies extends Omit<RawSubspecies, 'name' | 'text'> { name: Localized; text?: Localized }
-export interface SrdBackground extends Omit<RawBackground, 'name' | 'feature'> { name: Localized; feature?: { name: Localized; text: Localized } }
-export interface SrdFeat { id: string; name: Localized; text: Localized; type?: string }
+export interface SrdBackground extends Omit<RawBackground, 'name' | 'feature' | 'text'> { name: Localized; feature?: { name: Localized; text: Localized }; text?: Localized }
+export interface SrdFeat { id: string; name: Localized; text: Localized; type?: string; src?: ExtraSource }
 export interface SrdOrigins {
   species: SrdSpecies[]; subspecies: SrdSubspecies[]; traits: Record<string, SrdTrait>;
   backgrounds: SrdBackground[]; feats: SrdFeat[]; languages: Record<string, Localized>;
@@ -137,11 +142,11 @@ export function buildSrd(raw: RawSrd, ru: RawSrdRu): Srd {
   }));
   const o = raw.origins, r = ru.origins;
   const origins: SrdOrigins = {
-    species: o.species.map((x) => ({ ...x, name: L(x.name, r.species[x.id]) })),
+    species: o.species.map(({ text, ...x }) => ({ ...x, name: L(x.name, r.species[x.id]), ...(text ? { text: L(text) } : {}) })),
     subspecies: o.subspecies.map((x) => ({ ...x, name: L(x.name, r.subspecies[x.id]), text: x.text ? L(x.text, r.subspeciesText?.[x.id]) : undefined })),
     traits: Object.fromEntries(Object.entries(o.traits).map(([id, t]) => [id, { ...t, id, name: L(t.name, r.traits[id]), text: L(t.text) }])),
-    backgrounds: o.backgrounds.map((b) => ({
-      ...b, name: L(b.name, r.backgrounds[b.id]?.name),
+    backgrounds: o.backgrounds.map(({ text, ...b }) => ({
+      ...b, name: L(b.name, r.backgrounds[b.id]?.name), ...(text ? { text: L(text) } : {}),
       feature: b.feature ? { name: L(b.feature.name, r.backgrounds[b.id]?.feature), text: L(b.feature.text) } : undefined,
     })),
     feats: o.feats.map((f) => ({ ...f, name: L(f.name, r.feats[f.id]), text: L(f.text) })),
@@ -214,9 +219,22 @@ export const EXTRA_SOURCES: Record<ExtraSource, { name: string; publisher: strin
   toh: { name: 'Tome of Heroes', publisher: 'Kobold Press' },
   open5e: { name: 'Open5e Originals', publisher: 'Open5e' },
 };
+/** Убрать записи дополнительных источников, если они выключены (взятые персонажем — остаются в справочнике). */
+export function originsFor(o: SrdOrigins, extra: boolean): SrdOrigins {
+  if (extra) return o;
+  return {
+    ...o,
+    species: o.species.filter((x) => !x.src).map((x) => ({ ...x, subs: x.subs.filter((id) => !extraSourceOf(id)) })),
+    subspecies: o.subspecies.filter((x) => !x.src),
+    backgrounds: o.backgrounds.filter((x) => !x.src),
+    feats: o.feats.filter((x) => !x.src),
+  };
+}
 /** Источник записи по id: 'toh_…' → Tome of Heroes. */
 export function extraSourceOf(id: string | undefined): ExtraSource | undefined {
-  return id?.startsWith('toh_') ? 'toh' : id?.startsWith('open5e_') ? 'open5e' : undefined;
+  // Ссылки на тексты происхождения: 'feat:toh_…', 'trait:toh_…', 'bg:toh_…'.
+  const bare = id?.replace(/^(feat|trait|bg):/, '');
+  return bare?.startsWith('toh_') ? 'toh' : bare?.startsWith('open5e_') ? 'open5e' : undefined;
 }
 
 /** Подклассы класса: SRD, затем дополнительные источники (если включены). */

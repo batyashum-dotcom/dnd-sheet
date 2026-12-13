@@ -6,6 +6,7 @@ import ru24 from './data/2024.ru.json';
 import { buildSrd, extraSourceOf, subclassesOf, subclassFeaturesUpTo, type RawSrd, type RawSrdRu } from '.';
 import { buildCharacter, newDraft } from '../../rules/creation';
 import { applyLevelUp } from '../../rules/levelup';
+import { featOptions } from '../../rules/classChoices';
 
 const srd14 = buildSrd(raw14 as unknown as RawSrd, ru14 as unknown as RawSrdRu);
 const srd24 = buildSrd(raw24 as unknown as RawSrd, ru24 as unknown as RawSrdRu);
@@ -43,4 +44,40 @@ describe('дополнительные источники (OGL)', () => {
     expect(up.features.map((f) => f.entry.name.en)).toContain('Predatory Grace');
     expect(up.features.find((f) => f.entry.name.en === 'Predatory Grace')?.origin).toBe('subclass');
   });
+});
+
+describe('расы, предыстории и черты дополнительных источников', () => {
+  const o = srd14.origins;
+  it('разбор: бонусы, выборы, языки, скорость, размер', () => {
+    const alseid = o.species.find((s) => s.id === 'toh_alseid')!;
+    expect(alseid).toMatchObject({ speed: 40, sizes: ['medium'], bonuses: { dex: 2, wis: 1 }, languages: ['common', 'elvish'] });
+    expect(o.species.find((s) => s.id === 'toh_drow')).toMatchObject({ languages: ['elvish'], languageChoice: 1 });
+    expect(o.subspecies.find((s) => s.id === 'toh_delver')!.bonusChoice).toEqual({ choose: 1, amount: 1, from: ['str', 'dex'] });
+    expect(o.species.find((s) => s.id === 'halfling')!.subs).toContain('open5e_stoor-halfling');
+    expect(o.species.some((s) => s.id === 'toh_shade')).toBe(false);
+    const inn = o.backgrounds.find((b) => b.id === 'toh_innkeeper')!;
+    expect(inn).toMatchObject({ skills: ['insight'], skillChoice: { kind: 'skill', choose: 1, from: ['intimidation', 'persuasion'] }, languageChoice: 2 });
+    expect(o.backgrounds.find((b) => b.id === 'toh_forest-dweller')).toMatchObject({ tools: ['woodcarvers-tools', 'herbalism-kit'], languages: ['sylvan'] });
+    expect(o.feats.find((f) => f.id === 'toh_diehard')!.text.en).toMatch(/Prerequisite: Constitution 13/);
+  });
+
+  it('создание: делвер (подраса с выбором бонуса) и трактирщик (выбор навыка, языки)', () => {
+    const scores = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
+    const c = buildCharacter({
+      ...newDraft('2014'), scores, cls: { kind: 'catalog', key: 'fighter' },
+      speciesId: 'toh_drow', subspeciesId: 'toh_delver', speciesBonusPicks: ['str'],
+      backgroundId: 'toh_innkeeper', choices: { 'skill:background': ['persuasion'] },
+    }, srd14, 'ru');
+    expect(c.abilities.str.base + (c.modifiers.filter((m) => m.target === 'ability.str').reduce((a, m) => a + m.value, 0))).toBe(16);
+    expect(c.proficiencies.skills.insight).toBe(1);
+    expect(c.proficiencies.skills.persuasion).toBe(1);
+    expect(c.info.species?.name.en).toBe('Delver');
+    expect(c.features.some((f) => extraSourceOf(f.entry.ref?.id) === 'toh')).toBe(true);
+  });
+});
+
+it('черты Tome of Heroes предлагаются вместо увеличения характеристик (2014)', () => {
+  const ids = featOptions(srd14, '2014', 'fighter', false).map((f) => f.id);
+  expect(ids).toEqual(expect.arrayContaining(['grappler', 'toh_diehard', 'toh_stunning-sniper']));
+  expect(extraSourceOf('feat:toh_diehard')).toBe('toh');
 });

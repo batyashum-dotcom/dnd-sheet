@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { subclassesOf } from '../content/srd';
+import { EXTRA_SOURCES, subclassesOf } from '../content/srd';
 import { useSettings } from './settings';
 import { SubclassSelect } from './SubclassSelect';
 import { useTranslation } from 'react-i18next';
@@ -322,7 +322,7 @@ export function LevelUpWizard({ character: c, onClose }: { character: Character;
             {asiMode === 'feat' && p.feats.length > 0 && (
               <select value={featId} onChange={(e) => setFeatId(e.target.value)} aria-label={t('levelUp.asiMode.feat')}>
                 <option value="">{t('levelUp.customFeat')}</option>
-                {p.feats.map((f) => <option key={f.id} value={f.id}>{loc(f.name)}</option>)}
+                {p.feats.filter((f) => extraSources || !f.src).map((f) => <option key={f.id} value={f.id}>{loc(f.name)}{f.src ? ` · ${EXTRA_SOURCES[f.src].name}` : ''}</option>)}
               </select>
             )}
             {asiMode === 'feat' && !featId && (

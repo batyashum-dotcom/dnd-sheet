@@ -344,6 +344,132 @@ function extraSubclasses(): { subclasses: Json[]; features: Json[] } {
   return { subclasses, features: feats };
 }
 
+// ——— Расы, предыстории и черты из дополнительных источников (OGL, только 2014) ———
+
+const ABIL: Record<string, string> = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', wisdon: 'wis', charisma: 'cha' };
+const ALL_AB = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const slug = (v: string) => v.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const skillByName = (v: string): string | undefined => {
+  const id = camel(slug(v.trim()));
+  return SKILL_SET.has(id) ? id : undefined;
+};
+/** Языки, которых нет в SRD: добавляются в справочник языков. */
+const EXTRA_LANGS: Record<string, string> = {
+  'Machine Speech': 'machine-speech', 'Void Speech': 'void-speech', Minotaur: 'minotaur', Erina: 'erina', Darakhul: 'darakhul', Mushroomfolk: 'mushroomfolk',
+};
+
+/** «Your Dexterity score increases by 2…» → бонусы и выбор. */
+function parseAsi(t: string): { bonuses: Record<string, number>; bonusChoice?: Json } {
+  const s = t.toLowerCase();
+  const bonuses: Record<string, number> = {};
+  let bonusChoice: Json;
+  let m = /(one|two) (?:different )?ability scores? of your choice(?:, other than (\w+),)? increases? by (\d)/.exec(s);
+  if (m) bonusChoice = { choose: m[1] === 'two' ? 2 : 1, amount: Number(m[3]), from: ALL_AB.filter((a) => !m![2] || a !== ABIL[m![2]]) };
+  m = /your (\w+) or (\w+) score increases by (\d)/.exec(s) ?? /either your (\w+) or (\w+) score by (\d)/.exec(s);
+  if (m && ABIL[m[1]!] && ABIL[m[2]!]) bonusChoice = { choose: 1, amount: Number(m[3]), from: [ABIL[m[1]!], ABIL[m[2]!]] };
+  for (const x of s.matchAll(/your (\w+) score increases by (\d)/g)) if (ABIL[x[1]!]) bonuses[ABIL[x[1]!]!] = Number(x[2]);
+  return { bonuses, ...(bonusChoice ? { bonusChoice } : {}) };
+}
+
+/** Языки расы: известные — списком, «на выбор» — числом. */
+function parseLangs(t: string, known: Record<string, string>): { languages: string[]; languageChoice?: number } {
+  let rest = t;
+  let choice = 0;
+  for (const re of [/(?:your choice of|either) [^.]*/i, /one of the following[\s\S]*/i, /a language associated with[^.]*/i]) {
+    if (re.test(rest)) { choice++; rest = rest.replace(re, ''); }
+  }
+  const byName = new Map(Object.entries(known).map(([id, n]) => [n.toLowerCase(), id]));
+  for (const [n, id] of Object.entries(EXTRA_LANGS)) byName.set(n.toLowerCase(), id);
+  const languages = [...byName].filter(([n]) => new RegExp(`\\b${n}\\b`, 'i').test(rest)).map(([, id]) => id);
+  return { languages, ...(choice ? { languageChoice: choice } : {}) };
+}
+
+function extraOrigins(srdSpeciesIds: Set<string>, langs: Record<string, string>) {
+  const readExtra = (dir: string, name: string): Json[] => {
+    const p = join(EXTRA_RAW, dir, `${name}.json`);
+    return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : [];
+  };
+  const md = (v: unknown) => text(v).replace(/\*\*\*(.+?)\*\*\*/g, '**$1**').replace(/\*\*_(.+?)_\*\*\s*/g, '');
+  const SKIP = new Set(['Age', 'Alignment', 'Size', 'Speed', 'Languages', 'Ability Score Increase']);
+  const species: Json[] = []; const subspecies: Json[] = []; const traits: Record<string, Json> = {};
+  const backgrounds: Json[] = []; const feats: Json[] = []; const profNames: Record<string, string> = {};
+  const extraSubsOfSrd: Record<string, string[]> = {};
+  for (const { dir, src } of EXTRA_DOCS) {
+    const sps = readExtra(dir, 'Species');
+    const sts = readExtra(dir, 'SpeciesTrait');
+    const traitsOf = (pk: string) => sts.filter((t) => t.fields.parent === pk);
+    const named = (pk: string, n: string) => traitsOf(pk).find((t) => t.fields.name === n)?.fields.desc as string | undefined;
+    const ownTraits = (pk: string) => traitsOf(pk).filter((t) => !SKIP.has(t.fields.name)).map((t) => {
+      const id = `${pk}_${slug(t.fields.name)}`;
+      const desc = md(t.fields.desc);
+      const sk = /proficiency in the ([\w ]+?) skill/i.exec(desc);
+      const skill = sk ? skillByName(sk[1]!) : undefined;
+      traits[id] = { name: t.fields.name, text: desc, ...(skill ? { skills: [skill] } : {}) };
+      return id;
+    });
+    // Пустые записи (без черт) — не раса, а шаблон («Тень»): пропускаем.
+    for (const x of sps.filter((y) => !y.fields.subspecies_of && traitsOf(y.pk).length > 0)) {
+      const asi = parseAsi(named(x.pk, 'Ability Score Increase') ?? '');
+      const speed = Number(/(\d+) feet/.exec(named(x.pk, 'Speed') ?? '')?.[1] ?? 30);
+      const size = /your size is (small|medium)/i.exec(named(x.pk, 'Size') ?? '')?.[1]?.toLowerCase();
+      species.push({
+        id: x.pk, name: x.fields.name, src, text: md(x.fields.desc), speed, sizes: size ? [size] : ['small', 'medium'],
+        bonuses: asi.bonuses, ...(asi.bonusChoice ? { bonusChoice: asi.bonusChoice } : {}),
+        ...parseLangs(named(x.pk, 'Languages') ?? '', langs),
+        traits: ownTraits(x.pk), subs: sps.filter((y) => y.fields.subspecies_of === x.pk).map((y) => y.pk),
+      });
+    }
+    for (const x of sps.filter((y) => y.fields.subspecies_of)) {
+      const parent = String(x.fields.subspecies_of).replace(/^srd_/, '');
+      const asiText = named(x.pk, 'Ability Score Increase') ?? '';
+      const asi = parseAsi(md(asiText));
+      subspecies.push({
+        id: x.pk, name: x.fields.name, parent, src, text: md(x.fields.desc),
+        bonuses: asi.bonuses, ...(asi.bonusChoice ? { bonusChoice: asi.bonusChoice } : {}),
+        traits: ownTraits(x.pk).map((id) => ({ id, level: 1 })),
+      });
+      if (srdSpeciesIds.has(parent)) (extraSubsOfSrd[parent] ??= []).push(x.pk);
+    }
+
+    const bens = readExtra(dir, 'BackgroundBenefit');
+    for (const b of readExtra(dir, 'Background')) {
+      const ben = (type: string) => bens.find((x) => x.fields.parent === b.pk && x.fields.type === type)?.fields;
+      const skillText = ben('skill_proficiency')?.desc ?? '';
+      const plus = /^(.+?) plus one of your choice from among (.+)$/i.exec(skillText.trim());
+      const skills = (plus ? plus[1]! : skillText).split(/,| and /).map(skillByName).filter(Boolean);
+      const skillChoice = plus ? { kind: 'skill', choose: 1, from: plus[2]!.split(/,| or /).map(skillByName).filter(Boolean) } : undefined;
+      const toolText: string = ben('tool_proficiency')?.desc ?? '';
+      const tools = /choice|^one\b|^two\b|no additional/i.test(toolText.trim()) && !/,/.test(toolText) ? [] : toolText.split(',')
+        .map((x) => x.trim().replace(/^herbalist kit$/i, 'Herbalism kit')).filter((x) => x && !/choice|^one\b|^two\b|no additional/i.test(x))
+        .map((x) => { const id = slug(x); profNames[id] = x.charAt(0).toUpperCase() + x.slice(1); return id; });
+      const langText: string = ben('language')?.desc ?? '';
+      const lc = /\b(one|two)\b[^.]*choice/i.exec(langText);
+      const fixedLangs = lc ? [] : parseLangs(langText, langs).languages;
+      const feature = ben('feature');
+      const eq = ben('equipment')?.desc;
+      backgrounds.push({
+        id: b.pk, name: b.fields.name, src, skills, tools,
+        ...(skillChoice ? { skillChoice } : {}),
+        ...(lc ? { languageChoice: lc[1]!.toLowerCase() === 'two' ? 2 : 1 } : {}),
+        ...(fixedLangs.length ? { languages: fixedLangs } : {}),
+        text: [md(b.fields.desc), toolText && `**Tool Proficiencies.** ${toolText}`, eq && `**Equipment.** ${eq}`].filter(Boolean).join('\n\n'),
+        ...(feature ? { feature: { name: feature.name, text: md(feature.desc) } } : {}),
+      });
+    }
+
+    const fbs = readExtra(dir, 'FeatBenefit');
+    for (const f of readExtra(dir, 'Feat')) {
+      const pre = String(f.fields.prerequisite ?? '').replace(/\*/g, '').trim();
+      const list = fbs.filter((x) => x.fields.parent === f.pk).map((x) => `- ${md(x.fields.desc)}`);
+      feats.push({
+        id: f.pk, name: f.fields.name, src, type: 'general',
+        text: [pre && pre !== 'N/A' ? `*Prerequisite: ${pre}*` : '', md(f.fields.desc), ...list].filter(Boolean).join('\n'),
+      });
+    }
+  }
+  return { species, subspecies, traits, backgrounds, feats, profNames, extraSubsOfSrd };
+}
+
 // ——— Стартовое снаряжение ———
 
 /**
@@ -512,7 +638,19 @@ const source = readFileSync(join(RAW, 'SOURCE'), 'utf8').trim();
 for (const ed of ['2014', '2024'] as const) {
   const sp = spells(ed);
   const extra = ed === '2014' ? extraSubclasses() : { subclasses: [], features: [] };
-  const core = { subclasses: [...subclasses(ed), ...extra.subclasses], features: [...features(ed), ...extra.features], spells: sp, items: items(ed), origins: origins(ed, new Set(sp.map((s) => s.id))) };
+  const og = origins(ed, new Set(sp.map((s) => s.id)));
+  if (ed === '2014') {
+    const x = extraOrigins(new Set(og.species.map((s: Json) => s.id)), og.languages);
+    for (const s of og.species) if (x.extraSubsOfSrd[s.id]) s.subs.push(...x.extraSubsOfSrd[s.id]!);
+    og.species.push(...x.species);
+    og.subspecies.push(...x.subspecies);
+    Object.assign(og.traits, x.traits);
+    og.backgrounds.push(...x.backgrounds);
+    og.feats.push(...x.feats);
+    for (const [n, id] of Object.entries(EXTRA_LANGS)) og.languages[id] ??= n;
+    for (const [id, n] of Object.entries(x.profNames)) og.profNames[id] ??= n;
+  }
+  const core = { subclasses: [...subclasses(ed), ...extra.subclasses], features: [...features(ed), ...extra.features], spells: sp, items: items(ed), origins: og };
   const conditions = Object.fromEntries(read(ed, 'en', 'Conditions').map((x) => [x.index, { name: x.name, text: text(x.desc ?? x.description) }]));
   const startEquip = startEquipment(ed, new Set(core.items.map((i: Json) => i.id)));
   const data = { edition: ed, source, ...core, startEquip, conditions, damageTypes: Object.fromEntries(read(ed, 'en', 'Damage-Types').map((d) => [d.index, d.name.toLowerCase()])), schools: Object.fromEntries(read(ed, 'en', 'Magic-Schools').map((d) => [d.index, d.name])), mastery: Object.fromEntries(read(ed, 'en', 'Weapon-Mastery-Properties').map((d) => [d.index, d.name])) };

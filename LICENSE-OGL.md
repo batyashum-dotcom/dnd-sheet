@@ -3,12 +3,13 @@
 Часть справочника приложения — материалы, опубликованные как Open Game Content
 по Open Game License 1.0a (текст ниже):
 
-- подклассы и их умения из **Tome of Heroes** (Kobold Press) — записи с id `toh_…`;
-- подклассы и их умения из **Open5e Originals** — записи с id `open5e_…`.
+- подклассы и их умения, расы и подрасы с их чертами, предыстории и черты (feats)
+  из **Tome of Heroes** (Kobold Press) — записи с id `toh_…`;
+- подклассы и их умения, подраса и предыстории из **Open5e Originals** — записи с id `open5e_…`.
 
 Они лежат в `src/content/srd/data/2014.json` (собираются `scripts/build-srd.ts`
-из данных репозитория Open5e, `scripts/fetch-open5e.sh`). Весь этот текст
-подклассов и умений — Open Game Content. Product Identity (по разделу 1(e))
+из данных репозитория Open5e, `scripts/fetch-open5e.sh`). Весь текст этих
+записей — Open Game Content. Product Identity (по разделу 1(e))
 нет: название приложения, его код и оформление не являются частью Open Game Content
 и под эту лицензию не подпадают. Материалы SRD 5.1 / 5.2 используются по CC-BY-4.0
 (см. README).

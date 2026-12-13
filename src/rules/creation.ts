@@ -109,6 +109,12 @@ export const subspeciesOf = (d: CreationDraft, srd?: Srd): SrdSubspecies | undef
 export const backgroundOf = (d: CreationDraft, srd?: Srd): SrdBackground | undefined =>
   d.backgroundId ? srd?.origins.backgrounds.find((b) => b.id === d.backgroundId) : undefined;
 
+/** Бонус характеристик на выбор: у подрасы (дополнительные источники) или у расы (полуэльф). */
+export function speciesBonusChoice(d: CreationDraft, srd?: Srd): { choose: number; amount: number; from: Ability[] } | undefined {
+  const bc = subspeciesOf(d, srd)?.bonusChoice ?? speciesOf(d, srd)?.bonusChoice;
+  return bc as { choose: number; amount: number; from: Ability[] } | undefined;
+}
+
 /** Черты расы и подрасы, доступные на стартовом уровне. Тёмное зрение подрасы заменяет расовое. */
 export function originTraitIds(d: CreationDraft, srd?: Srd): string[] {
   const sp = speciesOf(d, srd);
@@ -150,6 +156,7 @@ export function originChoices(d: CreationDraft, srd?: Srd): ChoiceSlot[] {
   const bg = backgroundOf(d, srd);
   if (bg?.languageChoice) out.push({ kind: 'language', choose: bg.languageChoice, key: 'lang:background', label: bg.name, from: allLangs.filter((l) => !sp?.languages.includes(l)) });
   if (bg?.toolChoice) out.push({ ...bg.toolChoice, key: 'tool:background', label: bg.name, from: bg.toolChoice.from ?? [] });
+  if (bg?.skillChoice) out.push({ ...bg.skillChoice, key: 'skill:background', label: bg.name, from: bg.skillChoice.from ?? [...SKILLS] });
   return out;
 }
 
@@ -178,9 +185,10 @@ export function originBonuses(d: CreationDraft, srd?: Srd): AbilityBonus[] {
     for (const src of [sp?.bonuses, subspeciesOf(d, srd)?.bonuses]) {
       for (const [a, v] of Object.entries(src ?? {}) as [Ability, number][]) out.push({ ability: a, value: v, source: 'species' });
     }
-    if (sp?.bonusChoice) {
-      for (const a of d.speciesBonusPicks.slice(0, sp.bonusChoice.choose)) {
-        if (sp.bonusChoice.from.includes(a)) out.push({ ability: a, value: sp.bonusChoice.amount, source: 'species' });
+    const bc = speciesBonusChoice(d, srd);
+    if (bc) {
+      for (const a of d.speciesBonusPicks.slice(0, bc.choose)) {
+        if (bc.from.includes(a)) out.push({ ability: a, value: bc.amount, source: 'species' });
       }
     }
     return out;
@@ -307,6 +315,7 @@ export function buildCharacter(d: CreationDraft, srd: Srd | undefined, lang: 'ru
     const langs = new Set<string>();
     if (d.edition === '2024') langs.add('common');
     sp?.languages.forEach((l) => langs.add(l));
+    bg?.languages?.forEach((l) => langs.add(l));
     for (const slot of originChoices(d, sameEdition)) if (slot.kind === 'language') chosen(slot.key).forEach((l) => langs.add(l));
     x.proficiencies.languages = [...new Set([...x.proficiencies.languages, ...[...langs].map(langName)])];
 

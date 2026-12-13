@@ -661,8 +661,8 @@
     "done": "Done",
     "switchLang": "Interface language: English. Click to switch to Russian",
     "extra": "Extra sources",
-    "extraOn": "Tome of Heroes and Open5e Originals subclasses",
-    "extraHint": "Open content (OGL 1.0a) for the 2014 rules: 92 more subclasses in the creation and level-up wizards, marked with their book. Already chosen subclasses stay on the sheet when this is off.",
+    "extraOn": "Tome of Heroes and Open5e Originals",
+    "extraHint": "Open content (OGL 1.0a) for the 2014 rules: 92 more subclasses, 10 races and 30 subraces, 21 backgrounds and 13 feats in the creation and level-up wizards, marked with their book. Already chosen options stay on the sheet when this is off.",
     "licenses": "Sources and licenses",
     "oglNotice": "Tome of Heroes © 2022 Open Design LLC; authors Kelly Pawlik, Ben McFarland, Briand Suskind (Kobold Press). Open5e Originals © Open5e. Open Game Content under the Open Game License 1.0a; full license text in LICENSE-OGL.md in the repository. Data: Open5e."
   },
@@ -816,7 +816,9 @@
       "hint": "Armor, shield and weapons start equipped; the rest is carried. Equipment packs are added as one item.",
       "left_one": "Equipment: {{count}} item not chosen",
       "left_other": "Equipment: {{count}} items not chosen"
-    }
+    },
+    "description": "Description",
+    "extraSpeciesHint": "Size and speed of this race depend on the subrace — check the description (speed can be fixed in the editor)."
   },
   "part": {
     "how": "tap to see how it is calculated",
