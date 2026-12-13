@@ -81,3 +81,17 @@ it('черты Tome of Heroes предлагаются вместо увелич
   expect(ids).toEqual(expect.arrayContaining(['grappler', 'toh_diehard', 'toh_stunning-sniper']));
   expect(extraSourceOf('feat:toh_diehard')).toBe('toh');
 });
+
+it('у всех записей дополнительных источников есть русские названия', () => {
+  const o = srd14.origins;
+  const named = [
+    ...srd14.subclasses, ...srd14.features, ...o.species, ...o.subspecies, ...o.backgrounds, ...o.feats,
+    ...Object.entries(o.traits).map(([id, t]) => ({ id, name: t.name })),
+  ].filter((e) => extraSourceOf(e.id));
+  expect(named.length).toBeGreaterThan(700);
+  const untranslated = named.filter((e) => !e.name.ru || e.name.ru === e.name.en).map((e) => e.id);
+  expect(untranslated).toEqual([]);
+  expect(o.backgrounds.find((b) => b.id === 'toh_innkeeper')!.feature!.name.ru).toBe('У меня есть знакомый');
+  expect(srd14.subclasses.find((s) => s.id.includes('smuggler'))).toBeTruthy();
+  expect(srd14.features.some((f) => (f.name.en ?? '').includes('-s '))).toBe(false);
+});

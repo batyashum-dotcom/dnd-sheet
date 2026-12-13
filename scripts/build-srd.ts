@@ -17,6 +17,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = join(ROOT, 'data/srd-raw');
 const OUT = join(ROOT, 'src/content/srd/data');
 const MANUAL = join(ROOT, 'src/content/srd/ru-manual.json');
+const MANUAL_EXTRA = join(ROOT, 'src/content/srd/ru-extra.json');
 
 type Json = any; // сырые данные 5e-bits не типизируем
 type Ed = '2014' | '2024';
@@ -323,20 +324,22 @@ function extraSubclasses(): { subclasses: Json[]; features: Json[] } {
   };
   // Разметка Open5e: ***Название.*** → **Название.** (как в текстах SRD).
   const md = (v: unknown) => text(v).replace(/\*\*\*(.+?)\*\*\*/g, '**$1**');
+  // Опечатки названий в данных Open5e: «Smuggler-s», «Mischeif», точка в конце.
+  const nm = (v: string) => v.trim().replace(/\.$/, '').replace(/(\w)-s\b/g, "$1's").replace('Mischeif', 'Mischief');
   for (const { dir, src } of EXTRA_DOCS) {
     const levels = new Map<string, number>(readExtra(dir, 'ClassFeatureItem').map((i) => [i.fields.parent, i.fields.level]));
     const owner = new Map<string, string>();
     for (const c of readExtra(dir, 'CharacterClass')) {
       const cls = String(c.fields.subclass_of ?? '').replace(/^srd_/, '');
       if (!CLASS_KEYS.has(cls)) continue;
-      subclasses.push({ id: c.pk, name: c.fields.name, cls, src, text: md(c.fields.desc) });
+      subclasses.push({ id: c.pk, name: nm(c.fields.name), cls, src, text: md(c.fields.desc) });
       owner.set(c.pk, cls);
     }
     for (const f of readExtra(dir, 'ClassFeature')) {
       const cls = owner.get(f.fields.parent);
       if (!cls) continue;
       const level = levels.get(f.pk) ?? SUBCLASS_LEVEL_2014[cls]!;
-      feats.push({ id: f.pk, name: f.fields.name, cls, sub: f.fields.parent, level, text: md(f.fields.desc), src });
+      feats.push({ id: f.pk, name: nm(f.fields.name), cls, sub: f.fields.parent, level, text: md(f.fields.desc), src });
     }
   }
   // Порядок: по уровню, внутри уровня — как в книге.
@@ -628,6 +631,33 @@ function ruLayer(ed: Ed, core: { features: Json[]; spells: Json[]; items: Json[]
   }
   for (const [id, en] of Object.entries(o.profNames as Record<string, string>)) if (!origin.profNames[id] && dict[en]) origin.profNames[id] = dict[en];
   for (const [id, en] of Object.entries(o.languages as Record<string, string>)) if (!origin.languages[id] && dict[en]) origin.languages[id] = dict[en];
+  // Наш перевод названий Tome of Heroes / Open5e Originals — только для их записей, поверх общего словаря.
+  if (ed === '2014' && existsSync(MANUAL_EXTRA)) {
+    const x: Record<string, Record<string, string>> = JSON.parse(readFileSync(MANUAL_EXTRA, 'utf8'));
+    const isExtra = (id: string) => /^(toh|open5e)_/.test(id);
+    const missing: string[] = [];
+    const tr = (sec: string, en: string, has?: unknown) => x[sec]?.[en] ?? (has ? undefined : (missing.push(`${sec}: ${en}`), undefined));
+    for (const [kind, list] of [['features', core.features], ['subclasses', core.subclasses]] as const) {
+      for (const e of list as { id: string; name: string }[]) {
+        if (!isExtra(e.id)) continue;
+        const ru = tr(kind, e.name, layer[kind][e.id]?.name);
+        if (ru) layer[kind][e.id] = { ...(layer[kind][e.id] ?? {}), name: ru };
+      }
+    }
+    for (const sec of ['species', 'subspecies', 'feats'] as const) {
+      for (const e of o[sec] as { id: string; name: string }[]) if (isExtra(e.id)) { const ru = tr(sec, e.name, origin[sec][e.id]); if (ru) origin[sec][e.id] = ru; }
+    }
+    for (const [id, t] of Object.entries(o.traits as Record<string, { name: string }>)) if (isExtra(id)) { const ru = tr('traits', t.name, origin.traits[id]); if (ru) origin.traits[id] = ru; }
+    for (const b of o.backgrounds as Json[]) {
+      if (!isExtra(b.id)) continue;
+      const name = tr('backgrounds', b.name), feature = b.feature ? tr('backgroundFeatures', b.feature.name) : undefined;
+      if (name) origin.backgrounds[b.id] = { name, ...(feature ? { feature } : {}) };
+    }
+    for (const [id, en] of [...Object.entries(o.languages), ...Object.entries(o.profNames)] as [string, string][]) {
+      if (x.languages?.[en]) (id in o.languages ? origin.languages : origin.profNames)[id] ??= x.languages[en];
+    }
+    if (missing.length) console.warn(`ru-extra.json: нет перевода для ${missing.length}:\n  ${missing.join('\n  ')}`);
+  }
   return layer;
 }
 
